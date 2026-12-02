@@ -18,14 +18,14 @@ export const ESTADOS_DE_ASISTENCIA: readonly AttendanceStatus[] = [
 
 export const NOMBRE_DE_ESTADO: Record<AttendanceStatus, string> = {
   presente: "Presente",
-  tarde: "Tarde",
+  tarde: "Parcial",
   ausente: "Ausente",
   justificado: "Justificado",
 };
 
 export const LETRA_DE_ESTADO: Record<AttendanceStatus, string> = {
   presente: "P",
-  tarde: "T",
+  tarde: "Pc",
   ausente: "A",
   justificado: "J",
 };

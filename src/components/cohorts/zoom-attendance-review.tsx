@@ -37,7 +37,7 @@ import type { ZoomAttendanceDto } from "@/server/zoom/attendance-review";
 
 const NOMBRE: Record<EstadoDeMarca, string> = {
   presente: "Presente",
-  tarde: "Tarde",
+  tarde: "Parcial",
   ausente: "Ausente",
   justificado: "Justificado",
 };

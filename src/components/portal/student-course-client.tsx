@@ -171,7 +171,7 @@ const ASISTENCIA: Record<
   { label: string; tone: "curso" | "atencion" | "neutro"; Icon: typeof Check }
 > = {
   presente: { label: "Presente", tone: "curso", Icon: Check },
-  tarde: { label: "Tarde", tone: "curso", Icon: Clock },
+  tarde: { label: "Parcial", tone: "curso", Icon: Clock },
   ausente: { label: "Ausente", tone: "atencion", Icon: X },
   justificado: { label: "Justificada", tone: "neutro", Icon: Minus },
 };

@@ -28,7 +28,7 @@ type Sheet = {
 /** Los mismos colores de estado que usaba la planilla cuando marcaba. */
 const ESTADOS: Record<Status, { label: string; clase: string }> = {
   presente: { label: "Presente", clase: "bg-success text-on-state border-success" },
-  tarde: { label: "Tarde", clase: "bg-warning text-on-state border-warning" },
+  tarde: { label: "Parcial", clase: "bg-warning text-on-state border-warning" },
   ausente: { label: "Ausente", clase: "bg-danger text-on-state border-danger" },
   justificado: { label: "Justificado", clase: "border-border text-muted-foreground" },
 };

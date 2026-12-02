@@ -142,12 +142,12 @@ function Umbrales({ inicial }: { inicial: AjustesDeAsistenciaDto["umbrales"] }) 
         <div className="space-y-2">
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm">
             <Checkbox checked={conTarde} onChange={(e) => setConTarde(e.target.checked)} />
-            Sugerir «Tarde» a quien entra tarde
+            Sugerir «Parcial» a quien entra tarde
           </label>
           {conTarde && (
             <div className="flex items-center gap-2 pl-6">
               <Input
-                aria-label="Minutos de tolerancia antes de sugerir Tarde"
+                aria-label="Minutos de tolerancia antes de sugerir Parcial"
                 inputMode="numeric"
                 className="w-20 tabular-nums"
                 value={tarde}

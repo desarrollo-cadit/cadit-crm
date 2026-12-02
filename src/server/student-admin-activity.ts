@@ -60,7 +60,7 @@ export type AdminActivityDto = {
 
 const ESTADO_ASISTENCIA: Record<string, string> = {
   presente: "Presente",
-  tarde: "Tarde",
+  tarde: "Parcial",
   ausente: "Ausente",
   justificado: "Justificado",
 };
