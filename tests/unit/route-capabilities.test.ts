@@ -44,6 +44,8 @@ const SIN_CAPACIDAD: Record<string, string> = {
   "public/courses/[id]/submit/route.ts": "captación pública por curso",
   "public/forms/[formId]/submit/route.ts": "captación pública por formulario",
   "public/talleres/route.ts": "033 — talleres abiertos para la web",
+  "public/promotions/active/route.ts": "promoción vigente para el popup de la web",
+  "public/promotions/[id]/image/route.ts": "imagen pública del popup de la promoción (la usa el sitio)",
   "public/talleres/[id]/submit/route.ts": "033 — inscripción pública a un taller",
   "public/certificates/[code]/route.ts": "verificación pública de certificado",
   "public/marketing/images/[token]/route.ts": "imagen de campaña pública por token (045)",

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * 005 (T044, US7, DV-010, FR-020/FR-021/FR-022): `resolveSoleOrganizationId`
@@ -156,6 +156,8 @@ describe("listPublicCourses (T041/006, FR-020/FR-021/FR-022)", () => {
         // Deprecados: lo guardado, de solo lectura, para no romper la web.
         durationWeeks: 12,
         hoursPerWeek: 4,
+        // Sin precio de lista cargado: no se sabe, y eso no es "gratis".
+        price: null,
         nextCohorts: [
           {
             id: "coh_1",
@@ -264,6 +266,103 @@ describe("listPublicCourses (T041/006, FR-020/FR-021/FR-022)", () => {
     const { listPublicCourses } = await import("@/server/public-catalog");
     const courses = await listPublicCourses();
     expect(courses[0]!.nextCohorts).toEqual([]);
+  });
+});
+
+/**
+ * Promociones — el precio que ve la web: lista y final en unidades MAYORES, con
+ * la promoción vigente HOY (último día inclusivo, en la zona de la academia).
+ * El doble de la base ignora el `where`, así que el filtro de fechas que se
+ * prueba acá es el de la regla pura, que corre igual sobre lo que traiga la base.
+ */
+describe("price del catálogo público (promociones)", () => {
+  const PROMO = {
+    id: "promo_1",
+    name: "Cyber",
+    kind: "percent",
+    discountPct: 30,
+    discountAmount: null,
+    currency: null,
+    scope: "all",
+    categoryId: null,
+    startDate: "2026-12-01",
+    endDate: "2026-12-14",
+    active: true,
+    imageVersion: null,
+  };
+  const conPrecio = courseRow({ listPrice: 1000000, listCurrency: "UYU" });
+  /** organización, cursos, cohortes, y luego zona + promociones de `promocionesVigentes`. */
+  const encolar = (promos: unknown[]) =>
+    selectQueue.push([{ id: "org_1" }], [conPrecio], [], [{ timezone: "America/Montevideo" }], promos);
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sin promoción: lista = final, en unidades mayores, sin descuento", async () => {
+    encolar([]);
+    const { listPublicCourses } = await import("@/server/public-catalog");
+    const [curso] = await listPublicCourses();
+    expect(curso!.price).toEqual({
+      list: 10000,
+      final: 10000,
+      currency: "UYU",
+      discountPct: null,
+      promoName: null,
+      promoEndsAt: null,
+    });
+  });
+
+  it("con una promoción vigente: precio final con descuento y hasta cuándo vale", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T15:00:00Z"));
+    encolar([PROMO]);
+    const { listPublicCourses } = await import("@/server/public-catalog");
+    const [curso] = await listPublicCourses();
+    expect(curso!.price).toEqual({
+      list: 10000,
+      final: 7000,
+      currency: "UYU",
+      discountPct: 30,
+      promoName: "Cyber",
+      promoEndsAt: "2026-12-14",
+    });
+  });
+
+  it("el último día todavía vale: 14/12 22:30 en Montevideo (ya es 15/12 en UTC)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T01:30:00Z"));
+    encolar([PROMO]);
+    const { listPublicCourses } = await import("@/server/public-catalog");
+    const [curso] = await listPublicCourses();
+    expect(curso!.price?.final).toBe(7000);
+  });
+
+  it("el día siguiente ya no: 15/12 en Montevideo vuelve al precio de lista", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
+    encolar([PROMO]);
+    const { listPublicCourses } = await import("@/server/public-catalog");
+    const [curso] = await listPublicCourses();
+    expect(curso!.price).toMatchObject({ list: 10000, final: 10000, discountPct: null, promoEndsAt: null });
+  });
+
+  it("una promoción de otra categoría no toca este curso", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T15:00:00Z"));
+    encolar([{ ...PROMO, scope: "category", categoryId: "cat_otra" }]);
+    const { listPublicCourses } = await import("@/server/public-catalog");
+    const [curso] = await listPublicCourses();
+    expect(curso!.price?.final).toBe(10000);
+  });
+
+  it("el detalle del curso trae el mismo precio", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-05T15:00:00Z"));
+    selectQueue.push([{ id: "org_1" }], [conPrecio], [], [], [{ timezone: "America/Montevideo" }], [PROMO]);
+    const { getPublicCourse } = await import("@/server/public-catalog");
+    const course = await getPublicCourse("crs_1");
+    expect(course?.price).toMatchObject({ list: 10000, final: 7000, discountPct: 30 });
   });
 });
 

@@ -363,6 +363,13 @@ export const SETTINGS_TABS = [
    * dónde entra nadie.
    */
   { href: "/settings/empresas-emisoras", label: "Nuestras empresas", capability: "configuracion.editar" },
+  /**
+   * Promociones: descuentos con vigencia sobre el precio de lista y el popup de
+   * la web. `academico.editar`, la misma que el precio de lista del curso y los
+   * recesos: quien decide un precio decide su descuento. Al final: no cambia a
+   * dónde entra nadie.
+   */
+  { href: "/settings/promociones", label: "Promociones", capability: "academico.editar" },
 ] as const;
 
 /**

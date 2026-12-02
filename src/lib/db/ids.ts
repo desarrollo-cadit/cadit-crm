@@ -79,6 +79,8 @@ const prefixes = {
   seller: "sel",
   // Nuestras empresas: las razones sociales propias que emiten facturas.
   issuingCompany: "emi",
+  // Promociones con vigencia (descuento sobre el precio de lista + popup de la web).
+  promotion: "promo",
   // 2026-10-07 — el registro de actividad (hoy: ingresos al portal).
   activityLog: "act",
   // 029 — agente por áreas: configuración, caso derivado y cada correo del caso.

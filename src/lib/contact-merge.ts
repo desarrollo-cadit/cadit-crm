@@ -657,6 +657,7 @@ export const COLUMNAS_DE_CONSULTA = [
   "lastActivityAt",
   "amount",
   "currency",
+  "promotionId",
   "installments",
   "paymentNotes",
   "nationalId",
@@ -695,6 +696,7 @@ export type ConsultaGeneral = {
   lastActivityAt: Date | null;
   amount: number | null;
   currency: Currency;
+  promotionId: string | null;
   installments: number | null;
   paymentNotes: string | null;
   nationalId: string | null;
@@ -733,6 +735,7 @@ export function consultaGeneralVacia(): ConsultaGeneral {
     lastActivityAt: null,
     amount: null,
     currency: "UYU",
+    promotionId: null,
     installments: null,
     paymentNotes: null,
     nationalId: null,
@@ -825,7 +828,7 @@ const nombre = (mapa: Record<string, string>, id: string | null) => (id ? (mapa[
 const DATOS_DE_CONSULTA: readonly DatoDeConsulta[] = [
   // La etapa nunca está vacía (NOT NULL): si difiere, queda la de la que se conserva.
   dato("etapa", "Etapa", ["stageId"], (c, n) => nombre(n.etapas, c.stageId)),
-  dato("monto", "Monto", ["amount", "currency"], (c) => formatAmountWithCode(c.amount, c.currency)),
+  dato("monto", "Monto", ["amount", "currency", "promotionId"], (c) => formatAmountWithCode(c.amount, c.currency)),
   dato("cuotas", "Cuotas", ["installments"]),
   dato("cedula", "Cédula de la venta", ["nationalId"]),
   dato("factura", "Factura", ["invoiceNumber", "invoiceRecordedAt", "invoiceRecordedBy", "issuingCompanyId", "invoiceDate"]),

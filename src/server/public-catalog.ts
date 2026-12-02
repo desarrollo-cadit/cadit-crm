@@ -2,6 +2,9 @@ import { and, asc, eq, gt, inArray, ne, or, type SQL } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { horasDesdeDb } from "@/lib/course-duration";
+import { toMajor } from "@/lib/money";
+import { precioVigente, type Promocion } from "@/lib/promociones";
+import { promocionesVigentes } from "@/server/promotions";
 
 /**
  * 032 (FR-004) — Qué cursos salen en las puertas públicas: los publicados
@@ -90,6 +93,25 @@ function diasIso(csv: string | null): number[] {
 export type PublicCategoryDto = { id: string; name: string; slug: string };
 
 /**
+ * Precio de un curso para la web, en unidades MAYORES (5245.32), como
+ * `/api/public/talleres` — NO en centésimos como el resto de la API interna.
+ *
+ * `list` es el precio de lista; `final` lo que se paga HOY (igual a `list` si
+ * no hay promoción vigente). `discountPct` y `promoEndsAt` son `null` sin
+ * promoción; `promoEndsAt` es el ÚLTIMO día en que vale (`AAAA-MM-DD`,
+ * inclusivo, hora de la academia). Un curso sin precio de lista cargado tiene
+ * `price: null` (no se sabe, no es gratis).
+ */
+export type PublicPriceDto = {
+  list: number;
+  final: number;
+  currency: string;
+  discountPct: number | null;
+  promoName: string | null;
+  promoEndsAt: string | null;
+};
+
+/**
  * 006 — Campos de la ficha comercial compartidos por el listado y el detalle.
  * El sitio comercial arma con esto la tarjeta del catálogo; el detalle agrega
  * el cuerpo largo y el temario.
@@ -119,6 +141,8 @@ export type PublicCourseDto = {
   /** DEPRECADO (0075) — ver `durationWeeks`. */
   hoursPerWeek: number | null;
   nextCohorts: PublicCohortDto[];
+  /** Precio con la promoción vigente (ver `PublicPriceDto`); `null` si no hay precio de lista. */
+  price: PublicPriceDto | null;
 };
 
 export type PublicCourseModuleDto = { title: string; topics: string[] };
@@ -150,6 +174,8 @@ const publicCourseColumns = {
   learningObjectives: schema.course.learningObjectives,
   targetAudience: schema.course.targetAudience,
   syllabusUrl: schema.course.syllabusUrl,
+  listPrice: schema.course.listPrice,
+  listCurrency: schema.course.listCurrency,
   categoryId: schema.courseCategory.id,
   categoryName: schema.courseCategory.name,
   categorySlug: schema.courseCategory.slug,
@@ -178,6 +204,9 @@ type PublicCourseRow = {
   learningObjectives: string[] | null;
   targetAudience: string | null;
   syllabusUrl: string | null;
+  /** Centésimos (`bigint` en modo número). */
+  listPrice: number | null;
+  listCurrency: "UYU" | "PYG" | "USD" | null;
   categoryId: string | null;
   categoryName: string | null;
   categorySlug: string | null;
@@ -202,7 +231,35 @@ function toCategory(row: PublicCourseRow): PublicCategoryDto | null {
   return { id: row.categoryId, name: row.categoryName, slug: row.categorySlug };
 }
 
-function toPublicCourse(row: PublicCourseRow, nextCohorts: PublicCohortDto[]): PublicCourseDto {
+/** El precio que ve la web: lista y final con la mejor promoción vigente, en unidades mayores. */
+function toPublicPrice(
+  row: PublicCourseRow,
+  promociones: Promocion[],
+  hoy: string
+): PublicPriceDto | null {
+  const precio = precioVigente({
+    lista: row.listPrice ?? null,
+    moneda: row.listCurrency ?? null,
+    curso: { id: row.id, categoryId: row.categoryId, kind: "curso" },
+    promociones,
+    hoy,
+  });
+  if (!precio) return null;
+  return {
+    list: toMajor(precio.list),
+    final: toMajor(precio.final),
+    currency: precio.currency,
+    discountPct: precio.promotion ? precio.discountPct : null,
+    promoName: precio.promotion?.name ?? null,
+    promoEndsAt: precio.promotion?.endDate ?? null,
+  };
+}
+
+function toPublicCourse(
+  row: PublicCourseRow,
+  nextCohorts: PublicCohortDto[],
+  price: PublicPriceDto | null
+): PublicCourseDto {
   return {
     id: row.id,
     slug: row.slug,
@@ -218,6 +275,7 @@ function toPublicCourse(row: PublicCourseRow, nextCohorts: PublicCohortDto[]): P
     durationWeeks: row.durationWeeks,
     hoursPerWeek: row.hoursPerWeek,
     nextCohorts,
+    price,
   };
 }
 
@@ -366,7 +424,9 @@ export async function listPublicCourses(filter?: {
     courses.map((c) => c.id)
   );
 
-  return courses.map((c) => toPublicCourse(c, cohorts.get(c.id) ?? []));
+  // Las promociones se leen DESPUÉS de las cohortes: el precio es lo último que se arma.
+  const { hoy, promociones } = await promocionesVigentes(organizationId);
+  return courses.map((c) => toPublicCourse(c, cohorts.get(c.id) ?? [], toPublicPrice(c, promociones, hoy)));
 }
 
 /**
@@ -418,8 +478,9 @@ export async function getPublicCourse(
       .orderBy(asc(schema.courseModule.position)),
   ]);
 
+  const { hoy, promociones } = await promocionesVigentes(organizationId);
   return {
-    ...toPublicCourse(course, cohorts.get(course.id) ?? []),
+    ...toPublicCourse(course, cohorts.get(course.id) ?? [], toPublicPrice(course, promociones, hoy)),
     description: course.description,
     learningObjectives: course.learningObjectives ?? [],
     targetAudience: course.targetAudience,

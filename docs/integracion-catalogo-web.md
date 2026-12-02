@@ -10,7 +10,7 @@ CRM, el sitio lo refleja sin tocar código.
 
 ---
 
-## 1. Los dos endpoints
+## 1. Los endpoints
 
 Ambos son **públicos**: no llevan cookie, ni API key, ni header de
 autenticación. Responden igual con sesión o sin ella. Son los únicos endpoints
@@ -22,6 +22,7 @@ del CRM pensados para consumo externo.
 |---|---|
 | `GET <BASE>/api/public/courses` | Listado del catálogo + categorías |
 | `GET <BASE>/api/public/courses/:idOrSlug` | Un curso con su ficha completa, temario y cohortes |
+| `GET <BASE>/api/public/promotions/active` | La promoción vigente para el popup de la web (ver sección 10) |
 
 Los dos devuelven `Cache-Control: public, max-age=60`.
 
@@ -56,6 +57,14 @@ Respuesta real:
       "totalHours": 37.5,                    // duración total en horas, con decimales | null
       "durationWeeks": 12,                   // DEPRECADO: ver más abajo
       "hoursPerWeek": 4,                     // DEPRECADO: ver más abajo
+      "price": {                             // ver sección 10; null si el curso no tiene precio cargado
+        "list": 12000,                       // precio de lista, en unidades MAYORES (no centésimos)
+        "final": 8400,                       // lo que se paga HOY (= list si no hay promoción)
+        "currency": "UYU",                   // UYU | PYG | USD
+        "discountPct": 30,                   // null sin promoción
+        "promoName": "Cyber Uruguay",        // null sin promoción
+        "promoEndsAt": "2026-12-14"          // último día en que vale (inclusive); null sin promoción
+      },
       "nextCohorts": [                       // ver sección 4
         {
           "id": "coh_1asacyuvben71bhoisz8",
@@ -132,6 +141,7 @@ Errores:
 | `totalHours` | "37,5 horas" — la duración del curso; es lo que dice el certificado |
 | `classCount` + `hoursPerClass` | "15 clases de 2,5 h" |
 | `durationWeeks` + `hoursPerWeek` | **DEPRECADOS.** Ver la nota de abajo |
+| `price` | Precio y descuento de la tarjeta (ver sección 10). `null` = sin precio cargado |
 
 **Duración: `totalHours`, `classCount`, `hoursPerClass` (desde 2026-10-26).**
 El CRM pasó de "semanas × horas por semana" a cantidad de clases, horas por
@@ -355,7 +365,46 @@ export type CursoListado = {
   durationWeeks: number | null;
   /** @deprecated Usá `totalHours`. Valor viejo, solo lectura; se va a quitar. */
   hoursPerWeek: number | null;
+  /** Precio con la promoción vigente, en unidades MAYORES. null = el curso no tiene precio cargado. */
+  price: Precio | null;
   nextCohorts: Cohorte[];
+};
+
+export type Precio = {
+  /** Precio de lista (unidades mayores: 12000 = $ 12.000, 5245.32 = $ 5.245,32). */
+  list: number;
+  /** Lo que se paga HOY. Igual a `list` si no hay promoción vigente. */
+  final: number;
+  currency: "UYU" | "PYG" | "USD";
+  /** Porcentaje que se ahorra; null sin promoción. */
+  discountPct: number | null;
+  promoName: string | null;
+  /** ÚLTIMO día en que vale (AAAA-MM-DD, inclusive, hora de la academia); null sin promoción. */
+  promoEndsAt: string | null;
+};
+
+export type PromocionActiva = {
+  id: string;
+  name: string;
+  /** Título del popup (si no se cargó, el nombre). */
+  title: string;
+  /** URL ABSOLUTA de la imagen de la agencia. */
+  imageUrl: string;
+  ctaUrl: string | null;
+  ctaLabel: string | null;
+  startsOn: string;
+  /** Último día en que vale (AAAA-MM-DD, inclusive). */
+  endsOn: string;
+  /** Fin real: 23:59 de `endsOn` en hora de la academia (ISO 8601). */
+  endsAt: string | null;
+  discount: {
+    kind: "percent" | "fixed";
+    pct: number | null;
+    /** Unidades mayores. Solo `fixed`. */
+    amount: number | null;
+    currency: "UYU" | "PYG" | "USD" | null;
+  };
+  scope: "all" | "category" | "courses";
 };
 
 export type Modulo = { title: string; topics: string[] };
@@ -440,7 +489,65 @@ ruta equivocada.
 
 ---
 
-## 10. Referencia
+## 10. Precios y promociones
+
+**El precio ya viene en el catálogo.** Cada curso trae `price` (ver los tipos de
+la sección 7), así que la tarjeta puede mostrar el precio sin que la persona
+tenga que entrar al detalle ni pedir cotización.
+
+- **Unidades mayores.** `list` y `final` están en unidades mayores (`12000` =
+  `$ 12.000`, `5245.32` = `$ 5.245,32`), igual que `price` de
+  `/api/public/talleres`. **No son centésimos**: no dividas por 100. Formateá con
+  `new Intl.NumberFormat("es-UY", { style: "currency", currency: price.currency })`
+  (los guaraníes no llevan decimales).
+- **`price: null` no es gratis.** Significa que el curso no tiene precio de lista
+  cargado: mostrá "Consultar" o nada, nunca "$ 0".
+- **Con promoción vigente** `final < list` y vienen `discountPct`, `promoName` y
+  `promoEndsAt`. Mostrá el precio de lista tachado, `final` destacado y una
+  insignia "−30%". Sin promoción, `discountPct`, `promoName` y `promoEndsAt` son
+  `null` y `final === list`.
+- **`promoEndsAt` es el ÚLTIMO día en que vale, inclusive**, en la hora de la
+  academia: con `"2026-12-14"` la oferta sigue el 14 hasta las 23:59 y el 15 ya no
+  existe. Para el texto "Hasta el 14/12" no conviertas a `Date` (el huso lo corre
+  un día): partí el string `AAAA-MM-DD`.
+- **No calcules descuentos en el sitio.** El CRM ya resolvió cuál promoción gana y
+  si aplica a cada curso; el sitio solo muestra `list` y `final`. Cuando la
+  promoción vence, el precio vuelve solo a `list` (dentro del caché de 60 s).
+- Al inscribirse, el CRM cobra el mismo `final` mientras la promoción esté
+  vigente ese día, así que lo que ve la persona en la web es lo que se carga.
+
+### 10.1 El popup de la promoción — `GET /api/public/promotions/active`
+
+Público, con CORS, `Cache-Control: public, max-age=60`. Devuelve la promoción
+vigente HOY que tiene imagen cargada (si hay varias, la que vence primero):
+
+```jsonc
+{
+  "promotion": {
+    "id": "promo_AbC123",
+    "name": "Cyber Uruguay",
+    "title": "Cyber CadIT: hasta 30% off",
+    "imageUrl": "https://<BASE>/api/public/promotions/promo_AbC123/image?v=1735000000000",
+    "ctaUrl": "https://cadit.com.uy/cursos",
+    "ctaLabel": "Ver cursos",
+    "startsOn": "2026-12-01",
+    "endsOn": "2026-12-14",             // último día, inclusive
+    "endsAt": "2026-12-15T02:59:00.000Z", // 14/12 23:59 en Montevideo
+    "discount": { "kind": "percent", "pct": 30, "amount": null, "currency": null },
+    "scope": "all"
+  }
+}
+```
+
+Sin promoción vigente o sin imagen: `{ "promotion": null }` (no se muestra nada).
+`imageUrl` es absoluta y lleva `?v=`, que cambia con cada imagen nueva, así que
+se puede cachear sin riesgo. Un script listo para pegar en el sitio está en
+[`popup-promocion-web.md`](./popup-promocion-web.md): muestra la imagen en un
+diálogo accesible, una sola vez por sesión y por promoción.
+
+---
+
+## 11. Referencia
 
 El contrato formal, con las garantías de privacidad y el detalle de errores, está
 en [`specs/005-gestion-academica-operativa/contracts/public-courses.md`](../specs/005-gestion-academica-operativa/contracts/public-courses.md).

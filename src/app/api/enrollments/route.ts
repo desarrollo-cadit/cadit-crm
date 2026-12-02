@@ -19,6 +19,11 @@ const createSchema = z.object({
   amount: minorAmount.nullable().optional(),
   // 007 — moneda del importe (UYU por defecto; PYG para los alumnos de Paraguay).
   currency: z.enum(CURRENCIES).optional(),
+  /**
+   * La promoción con la que el formulario precargó `amount`. El servidor solo la
+   * guarda si sigue vigente hoy y el monto es exactamente su precio.
+   */
+  promotionId: z.string().min(1).nullable().optional(),
   installments: z.number().int().nullable().optional(),
   paymentNotes: z.string().max(4000).nullable().optional(),
   invoiceNumber: z.string().max(60).nullable().optional(),

@@ -936,6 +936,88 @@ export const issuingCompany = pgTable(
 );
 
 /**
+ * Promociones: un descuento con vigencia sobre el precio de lista de los
+ * cursos (p. ej. "Cyber"), que además alimenta el popup de la web.
+ *
+ * Vigencia en DÍAS DE CALENDARIO INCLUSIVOS, en la zona de la organización
+ * (`date` como texto AAAA-MM-DD, como `invoice_date`): "hasta el 14/12" vale
+ * todo el 14 y el 15 ya no aplica. La regla vive en `src/lib/promociones.ts`.
+ *
+ * `percent` lleva `discount_pct` (1–99); `fixed` lleva `discount_amount` en
+ * CENTÉSIMOS y `currency` (un descuento fijo solo aplica a precios de esa
+ * moneda). Alcance: todos los cursos, una categoría o cursos puntuales
+ * (`promotion_course`). La imagen del popup vive en el volumen local
+ * (`MEDIA_DIR`, mismo patrón que la portada del curso); `image_version` NULL =
+ * sin imagen y cambia con cada subida para romper cachés.
+ */
+export const PROMOTION_KINDS = ["percent", "fixed"] as const;
+export type PromotionKind = (typeof PROMOTION_KINDS)[number];
+export const PROMOTION_SCOPES = ["all", "category", "courses"] as const;
+export type PromotionScope = (typeof PROMOTION_SCOPES)[number];
+
+export const promotion = pgTable(
+  "promotion",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: text("kind", { enum: PROMOTION_KINDS }).notNull(),
+    /** Porcentaje entero 1–99 (solo `percent`). */
+    discountPct: integer("discount_pct"),
+    /** Monto fijo en centésimos (solo `fixed`). */
+    discountAmount: bigint("discount_amount", { mode: "number" }),
+    /** Moneda del monto fijo (solo `fixed`). */
+    currency: text("currency", { enum: CURRENCIES }),
+    scope: text("scope", { enum: PROMOTION_SCOPES }).notNull().default("all"),
+    /** Para `scope = category`. Si la categoría se borra, la promo no aplica a nada. */
+    categoryId: text("category_id").references(() => courseCategory.id, { onDelete: "set null" }),
+    /** Primer y último día (inclusivos), AAAA-MM-DD en la zona de la organización. */
+    startDate: date("start_date", { mode: "string" }).notNull(),
+    endDate: date("end_date", { mode: "string" }).notNull(),
+    active: boolean("active").notNull().default(true),
+    /** Lo que muestra el popup de la web. */
+    popupTitle: text("popup_title"),
+    ctaUrl: text("cta_url"),
+    ctaLabel: text("cta_label"),
+    /** NULL = sin imagen; cambia en cada subida (`?v=`). */
+    imageVersion: bigint("image_version", { mode: "number" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("promotion_org_idx").on(t.organizationId),
+    check("promotion_name_present", sql`length(trim(${t.name})) between 1 and 120`),
+    check(
+      "promotion_discount_consistent",
+      sql`(${t.kind} = 'percent' and ${t.discountPct} between 1 and 99) or (${t.kind} = 'fixed' and ${t.discountAmount} > 0 and ${t.currency} is not null)`
+    ),
+    check("promotion_dates_ordered", sql`${t.endDate} >= ${t.startDate}`),
+  ]
+);
+
+/** Los cursos de una promoción con `scope = courses`. */
+export const promotionCourse = pgTable(
+  "promotion_course",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    promotionId: text("promotion_id")
+      .notNull()
+      .references(() => promotion.id, { onDelete: "cascade" }),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.promotionId, t.courseId] }),
+    index("promotion_course_org_idx").on(t.organizationId),
+  ]
+);
+
+/**
  * 004 — Reemplaza a `lead`. `cohort_id` NULL = lead general de ventas de la
  * academia (mismo rol que el `lead` de antes, sin cambio de comportamiento);
  * con `cohort_id` asignada, es la inscripción a esa cohorte puntual. Un mismo
@@ -1038,6 +1120,14 @@ export const enrollment = pgTable(
      */
     invoiceDate: date("invoice_date", { mode: "string" }),
     issuingCompanyId: text("issuing_company_id").references(() => issuingCompany.id, {
+      onDelete: "restrict",
+    }),
+    /**
+     * Qué promoción se aplicó al monto al inscribir (`promotion`). NULL =
+     * ninguna (monto cargado a mano o sin promoción vigente). `restrict`: una
+     * promoción con ventas no se borra, se desactiva.
+     */
+    promotionId: text("promotion_id").references(() => promotion.id, {
       onDelete: "restrict",
     }),
     /**

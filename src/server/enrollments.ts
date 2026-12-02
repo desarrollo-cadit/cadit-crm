@@ -45,6 +45,7 @@ import { softwareDelGrupo } from "@/server/licenses";
 import { esVentaParaAviso } from "@/lib/billing-notices";
 import { avisarAAdministracion } from "@/server/billing-notices-queue";
 import { csvField } from "@/lib/csv";
+import { precioDeInscripcion, promocionCoincideConMonto } from "@/server/promotion-pricing";
 
 /** 005 (US2, contracts/enrollments.md) — alta comercial de una inscripción. */
 export type CreateEnrollmentInput = {
@@ -63,9 +64,21 @@ export type CreateEnrollmentInput = {
   };
   /** 2026-10-21 — Correo para la licencia, si no es el del alumno. */
   licenseEmail?: string | null;
+  /**
+   * En centésimos. `undefined` (omitido) = que lo decida el servidor: si hay una
+   * promoción vigente HOY para el curso, el monto es el precio con descuento
+   * (y queda `promotion_id`); sin promoción queda sin monto, como siempre.
+   * `null` o un número = lo cargó una persona y NUNCA se pisa.
+   */
   amount?: number | null;
   /** 007 — de qué moneda es `amount`. Default UYU. */
   currency?: Currency;
+  /**
+   * La promoción con la que el formulario precargó `amount`. Solo se guarda si
+   * sigue vigente HOY y `amount` es exactamente el precio con su descuento;
+   * si no coincide (monto cambiado a mano, promoción vencida) se ignora.
+   */
+  promotionId?: string | null;
   installments?: number | null;
   paymentNotes?: string | null;
   invoiceNumber?: string | null;
@@ -308,6 +321,36 @@ export async function createEnrollment(
       ? await titularParaSumar(organizationId, input.companyId, input.cohortId)
       : null;
 
+  /**
+   * Promociones — el monto y la promoción con los que nace la inscripción. Un
+   * monto cargado por una persona no se toca. Solo se mira el precio cuando el
+   * pedido lo deja al servidor (`amount` omitido) o trae la promoción con la
+   * que el formulario lo precargó; una cubierta por la venta de una empresa o
+   * la hija de una especialización no llevan monto propio.
+   */
+  let monto: number | null = titularDeEmpresa ? null : (input.amount ?? null);
+  let moneda: Currency = input.currency ?? "UYU";
+  let promotionId: string | null = null;
+  if (!titularDeEmpresa && !input.parentEnrollmentId) {
+    if (input.amount === undefined) {
+      const precio = await precioDeInscripcion(organizationId, input.cohortId);
+      if (precio?.promotion && (input.currency === undefined || input.currency === precio.currency)) {
+        monto = precio.final;
+        moneda = precio.currency;
+        promotionId = precio.promotion.id;
+      }
+    } else if (input.amount !== null && input.promotionId) {
+      const coincide = await promocionCoincideConMonto(
+        organizationId,
+        input.cohortId,
+        input.promotionId,
+        input.amount,
+        moneda
+      );
+      if (coincide) promotionId = input.promotionId;
+    }
+  }
+
   const inserted = await db
     .insert(schema.enrollment)
     .values({
@@ -320,8 +363,9 @@ export async function createEnrollment(
       stageId,
       enrolledAt: new Date(),
       // Cubierta por la venta de la empresa: sin monto propio.
-      amount: titularDeEmpresa ? null : (input.amount ?? null),
-      currency: input.currency ?? "UYU",
+      amount: monto,
+      currency: moneda,
+      promotionId,
       installments: titularDeEmpresa ? null : (input.installments ?? null),
       paymentNotes: input.paymentNotes ?? null,
       nationalId: nationalIdForRecord,

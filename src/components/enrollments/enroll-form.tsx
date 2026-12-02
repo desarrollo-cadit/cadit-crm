@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { CohortDto, CompanyDto, ContactDto } from "@/lib/types";
 import { formatCalendarDay } from "@/lib/utils";
+import { formatAmount } from "@/lib/money";
+import { leyendaDePromo } from "@/lib/promociones";
 import { cohortesInscribibles, etiquetaDeCohorte } from "@/lib/cohortes-inscribibles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -132,6 +134,60 @@ export function EnrollForm({
   }, [companyId, cohorteElegida]);
   const sumaAVenta = Boolean(companyId && ventaEmpresa?.titularId && sumarAVenta);
 
+  /**
+   * Promociones — Si hay una promoción vigente HOY para el grupo, el monto se
+   * precarga con el precio con descuento (editable) y la leyenda lo dice. Sin
+   * promoción no se precarga nada, como siempre. Todo en centésimos.
+   */
+  const [promoPrice, setPromoPrice] = useState<{
+    list: number;
+    final: number;
+    currency: "UYU" | "PYG" | "USD";
+    promotion: { id: string; name: string; discountPct: number | null; endsOn: string };
+  } | null>(null);
+  /** Lo que se precargó la última vez: al cambiar de grupo se retira si nadie lo tocó. */
+  const precargado = useRef<{ amount: number; currency: "UYU" | "PYG" | "USD" } | null>(null);
+  useEffect(() => {
+    const previo = precargado.current;
+    precargado.current = null;
+    if (previo) {
+      setAmount((actual) => (actual === previo.amount ? null : actual));
+      setCurrency((actual) => (actual === previo.currency ? "UYU" : actual));
+    }
+    setPromoPrice(null);
+    if (!cohorteElegida) return;
+    let vigente = true;
+    void (async () => {
+      const res = await fetch(`/api/cohorts/${cohorteElegida}/enroll-price`).catch(() => null);
+      if (!res?.ok || !vigente) return;
+      const data = (await res.json()) as {
+        price: {
+          list: number;
+          final: number;
+          currency: "UYU" | "PYG" | "USD";
+          promotion: { id: string; name: string; discountPct: number | null; endsOn: string } | null;
+        } | null;
+      };
+      if (!vigente || !data.price?.promotion) return;
+      const precio = data.price;
+      setPromoPrice({ ...precio, promotion: precio.promotion! });
+      // Solo precarga si todavía no se cargó un monto a mano.
+      setAmount((actual) => {
+        if (actual !== null) return actual;
+        precargado.current = { amount: precio.final, currency: precio.currency };
+        return precio.final;
+      });
+      setCurrency((actual) => (actual === "UYU" ? precio.currency : actual));
+    })();
+    return () => {
+      vigente = false;
+    };
+  }, [cohorteElegida]);
+  /** El monto sigue siendo el precio de la promoción (nadie lo tocó). */
+  const montoDePromo = Boolean(
+    promoPrice && amount === promoPrice.final && currency === promoPrice.currency
+  );
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -165,8 +221,9 @@ export function EnrollForm({
     email,
     nationalId,
     licenseEmail,
-    amount,
-    currency,
+    // Lo precargado por la promoción no cuenta como "cambios sin guardar".
+    amount: montoDePromo ? null : amount,
+    currency: montoDePromo ? "UYU" : currency,
     installments,
     paymentNotes,
     invoiceNumber,
@@ -257,6 +314,8 @@ export function EnrollForm({
           }),
       // Cubierta por la venta de la empresa: sin monto propio.
       amount: sumaAVenta ? null : amount,
+      // El servidor solo la guarda si sigue vigente y el monto es su precio exacto.
+      promotionId: !sumaAVenta && montoDePromo && promoPrice ? promoPrice.promotion.id : undefined,
       sumarAVentaDeEmpresa: sumaAVenta || undefined,
       currency,
       installments: sumaAVenta ? null : installments.trim() ? Number(installments) : null,
@@ -516,6 +575,15 @@ export function EnrollForm({
                   <option value="USD">US$</option>
                 </Select>
               </div>
+              {promoPrice && (
+                <p className="text-xs text-muted-foreground" data-testid="enr-promo-note">
+                  {leyendaDePromo(promoPrice.promotion.name, promoPrice.promotion.discountPct, promoPrice.promotion.endsOn)}
+                  {" · "}
+                  {montoDePromo
+                    ? `precio de lista ${formatAmount(promoPrice.list, promoPrice.currency)}`
+                    : `con la promo: ${formatAmount(promoPrice.final, promoPrice.currency)}`}
+                </p>
+              )}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="enr-installments">Cuotas</Label>

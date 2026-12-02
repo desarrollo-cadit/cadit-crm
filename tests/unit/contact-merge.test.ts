@@ -632,6 +632,8 @@ describe("consulta general: completa, nunca pisa", () => {
       interestCourseId: "cu_revit",
       amount: 150000,
       currency: "USD",
+      // La promoción viaja con el monto (el grupo "monto" se completa entero).
+      promotionId: null,
       installments: 3,
       paymentNotes: "Paga la empresa",
       licenseEmail: "lic@x.com",
