@@ -77,6 +77,8 @@ const prefixes = {
   bulkSendRecipient: "bsrr",
   // 2026-10-06 — quien vende, use o no el panel (comisiones).
   seller: "sel",
+  // Nuestras empresas: las razones sociales propias que emiten facturas.
+  issuingCompany: "emi",
   // 2026-10-07 — el registro de actividad (hoy: ingresos al portal).
   activityLog: "act",
   // 029 — agente por áreas: configuración, caso derivado y cada correo del caso.

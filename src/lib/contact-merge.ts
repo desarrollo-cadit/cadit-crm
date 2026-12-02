@@ -663,6 +663,8 @@ export const COLUMNAS_DE_CONSULTA = [
   "invoiceNumber",
   "invoiceRecordedAt",
   "invoiceRecordedBy",
+  "issuingCompanyId",
+  "invoiceDate",
   "receiptNumber",
   "sellerId",
   "companyId",
@@ -699,6 +701,8 @@ export type ConsultaGeneral = {
   invoiceNumber: string | null;
   invoiceRecordedAt: Date | null;
   invoiceRecordedBy: string | null;
+  issuingCompanyId: string | null;
+  invoiceDate: string | null;
   receiptNumber: string | null;
   sellerId: string | null;
   companyId: string | null;
@@ -735,6 +739,8 @@ export function consultaGeneralVacia(): ConsultaGeneral {
     invoiceNumber: null,
     invoiceRecordedAt: null,
     invoiceRecordedBy: null,
+    issuingCompanyId: null,
+    invoiceDate: null,
     receiptNumber: null,
     sellerId: null,
     companyId: null,
@@ -822,7 +828,7 @@ const DATOS_DE_CONSULTA: readonly DatoDeConsulta[] = [
   dato("monto", "Monto", ["amount", "currency"], (c) => formatAmountWithCode(c.amount, c.currency)),
   dato("cuotas", "Cuotas", ["installments"]),
   dato("cedula", "Cédula de la venta", ["nationalId"]),
-  dato("factura", "Factura", ["invoiceNumber", "invoiceRecordedAt", "invoiceRecordedBy"]),
+  dato("factura", "Factura", ["invoiceNumber", "invoiceRecordedAt", "invoiceRecordedBy", "issuingCompanyId", "invoiceDate"]),
   dato("recibo", "Recibo", ["receiptNumber"]),
   dato("vendedor", "Vendedor", ["sellerId"], (c, n) => nombre(n.vendedores, c.sellerId)),
   dato("empresa", "Empresa de la venta", ["companyId"], (c, n) => nombre(n.empresas, c.companyId)),

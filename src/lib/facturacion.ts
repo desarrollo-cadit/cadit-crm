@@ -4,7 +4,8 @@ import type { CourseKind } from "@/lib/course-kind";
 import { esVentaParaAviso } from "@/lib/billing-notices";
 import { csvField } from "@/lib/csv";
 import { coincideConBusqueda } from "@/lib/contact-search";
-import { estaFacturada, normalizarNumero, pendienteDeFacturar } from "@/lib/facturacion-regla";
+import { estaFacturada, montoDeLaVenta, normalizarNumero, pendienteDeFacturar } from "@/lib/facturacion-regla";
+import { SIN_ASIGNAR, type EmisoraDeFila } from "@/lib/emisoras";
 
 /**
  * 042 — Facturación: las reglas puras.
@@ -25,7 +26,7 @@ import { estaFacturada, normalizarNumero, pendienteDeFacturar } from "@/lib/fact
 /** Largo máximo del número (igual que la ruta comercial). */
 export const MAX_NUMERO = 120;
 
-export { estaFacturada, normalizarNumero, pendienteDeFacturar };
+export { estaFacturada, montoDeLaVenta, normalizarNumero, pendienteDeFacturar };
 
 export type EstadoFacturacion = "pendientes" | "facturadas";
 
@@ -47,6 +48,8 @@ export function enLaVista(
     courseKind: CourseKind | null;
     deBaja: boolean;
     invoiceNumber: string | null;
+    /** El monto de la venta (`montoDeLaVenta`): una venta de 0 no se factura, no es pendiente. */
+    montoDeLaVenta?: number | null;
   },
   estado: EstadoFacturacion
 ): boolean {
@@ -55,6 +58,7 @@ export function enLaVista(
     deBaja: f.deBaja,
     esHija: f.parentEnrollmentId !== null,
     invoiceNumber: f.invoiceNumber,
+    montoDeLaVenta: f.montoDeLaVenta,
   });
   if (estado === "pendientes") return pendiente;
   return !f.deBaja && estaFacturada(f.invoiceNumber);
@@ -177,6 +181,17 @@ export type FilaFacturacion = {
   invoiceNumber: string | null;
   /** 042 — cuándo se anotó (o corrigió) el número, ISO. */
   invoiceRecordedAt: string | null;
+  /**
+   * El día REAL en que se emitió la factura (`AAAA-MM-DD`), distinto de
+   * `invoiceRecordedAt` (cuándo se cargó). `null` = «Sin fecha» (facturas
+   * anteriores a la columna) o venta sin factura todavía.
+   */
+  fechaFactura: string | null;
+  /**
+   * La empresa PROPIA que emitió la factura. `null` = «Sin asignar» (facturas
+   * anteriores a la lista de emisoras) o venta sin factura todavía.
+   */
+  emisora: EmisoraDeFila | null;
   empresa: EmpresaParaFacturar | null;
   /** 2026-11-06 — Cuánto va cobrado y cómo viene el plan. */
   cobro: ResumenDeCobro;
@@ -191,6 +206,15 @@ export type FiltrosFacturacion = {
   hasta: string | null;
   soloConfirmadas: boolean;
   empresa: "todas" | "con" | "sin";
+  /**
+   * La emisora de la factura: `"todas"` (default), `"sin"` (facturadas sin
+   * emisora asignada) o el id de una. Solo tiene sentido para ventas con
+   * factura: una pendiente no tiene emisora que filtrar.
+   */
+  emisora?: string;
+  /** Rango de la FECHA DE FACTURA (`AAAA-MM-DD`, inclusive). Las «Sin fecha» quedan fuera si hay rango. */
+  facturaDesde?: string | null;
+  facturaHasta?: string | null;
   /**
    * 2026-10-30 — Texto libre (la regla de contactos): alumno, curso, grupo,
    * vendedor, empresa, RUT y número de factura. Opcional: sin él, no filtra.
@@ -208,8 +232,16 @@ export function textosDeFacturacion(r: FilaFacturacion): (string | null)[] {
     r.invoiceNumber,
     r.empresa?.razonSocial ?? null,
     r.empresa?.rut ?? null,
+    r.emisora?.nombre ?? null,
   ];
 }
+
+/** La clave de filtro de una fila: el id de su emisora, o `"sin"` si está facturada sin ella. */
+const claveDeEmisora = (r: FilaFacturacion): string | null =>
+  r.emisora ? r.emisora.id : r.invoiceNumber !== null ? "sin" : null;
+
+const pasaEmisora = (r: FilaFacturacion, e: string | undefined) =>
+  !e || e === "todas" || claveDeEmisora(r) === e;
 
 const pasaBusqueda = (r: FilaFacturacion, q: string | undefined) =>
   !q || coincideConBusqueda(q, { texto: textosDeFacturacion(r) });
@@ -230,6 +262,9 @@ export function filtrarFacturacion(
     .filter((r) => !f.hasta || r.inicio <= f.hasta)
     .filter((r) => !f.soloConfirmadas || r.confirmada)
     .filter((r) => f.empresa === "todas" || (f.empresa === "con") === (r.empresa !== null))
+    .filter((r) => pasaEmisora(r, f.emisora))
+    .filter((r) => !f.facturaDesde || (r.fechaFactura !== null && r.fechaFactura >= f.facturaDesde))
+    .filter((r) => !f.facturaHasta || (r.fechaFactura !== null && r.fechaFactura <= f.facturaHasta))
     .sort(
       (a, b) =>
         a.inicio.localeCompare(b.inicio) ||
@@ -294,6 +329,21 @@ export function facturaComun(filas: readonly FilaFacturacion[]): string | null {
   return numeros.size === 1 ? ([...numeros][0] ?? null) : null;
 }
 
+/** La fecha de factura que comparten todos los miembros de un bloque, o `null` si falta o difiere. */
+export function fechaComun(filas: readonly FilaFacturacion[]): string | null {
+  const fechas = new Set(filas.map((f) => f.fechaFactura));
+  return fechas.size === 1 ? ([...fechas][0] ?? null) : null;
+}
+
+/**
+ * El id de la emisora que comparten todos los miembros de un bloque, o `null` si
+ * alguno no tiene o hay más de una. Sirve para precargar el selector único.
+ */
+export function emisoraComun(filas: readonly FilaFacturacion[]): string | null {
+  const ids = new Set(filas.map((f) => f.emisora?.id ?? null));
+  return ids.size === 1 ? ([...ids][0] ?? null) : null;
+}
+
 /**
  * 2026-10-30 — Las cantidades de los desplegables: cada filtro cuenta con
  * TODOS los demás puestos y sin el suyo (dice qué pasaría al elegirlo), como
@@ -307,13 +357,24 @@ export function contadoresDeFacturacion(
   todosLosGrupos: number;
   empresa: Record<FiltrosFacturacion["empresa"], number>;
   confirmacion: { todas: number; soloConfirmadas: number };
+  /** Por id de emisora y `"sin"`; cada una cuenta con los demás filtros y sin el suyo. */
+  emisoras: Map<string, number>;
+  todasLasEmisoras: number;
 } {
   const sinGrupo = filtrarFacturacion(filas, { ...f, cohortId: null });
   const grupos = new Map<string, number>();
   for (const r of sinGrupo) grupos.set(r.cohortId, (grupos.get(r.cohortId) ?? 0) + 1);
   const sinEmpresa = filtrarFacturacion(filas, { ...f, empresa: "todas" });
   const sinConfirmacion = filtrarFacturacion(filas, { ...f, soloConfirmadas: false });
+  const sinEmisora = filtrarFacturacion(filas, { ...f, emisora: "todas" });
+  const emisoras = new Map<string, number>();
+  for (const r of sinEmisora) {
+    const k = claveDeEmisora(r);
+    if (k) emisoras.set(k, (emisoras.get(k) ?? 0) + 1);
+  }
   return {
+    emisoras,
+    todasLasEmisoras: sinEmisora.length,
     grupos,
     todosLosGrupos: sinGrupo.length,
     empresa: {
@@ -353,6 +414,42 @@ export function totalesPorMoneda(filas: readonly FilaFacturacion[]): {
   };
 }
 
+/**
+ * Lo facturado por EMISORA y por moneda, sobre las ventas con factura y con
+ * monto. Una línea por par (emisora, moneda): nunca se suman monedas distintas
+ * (026). Las emisoras van por nombre y «Sin asignar» al final; dentro de cada
+ * una, las monedas en el orden de `CURRENCIES`.
+ */
+export function totalesPorEmisora(filas: readonly FilaFacturacion[]): {
+  emisoraId: string | null;
+  emisora: string;
+  currency: Currency;
+  total: number;
+  cantidad: number;
+}[] {
+  const grupos = new Map<string, { emisoraId: string | null; emisora: string; currency: Currency; total: number; cantidad: number }>();
+  for (const r of filas) {
+    if (r.invoiceNumber === null || r.amount === null) continue;
+    const clave = `${r.emisora?.id ?? "sin"}|${r.currency}`;
+    const g = grupos.get(clave) ?? {
+      emisoraId: r.emisora?.id ?? null,
+      emisora: r.emisora?.nombre ?? SIN_ASIGNAR,
+      currency: r.currency,
+      total: 0,
+      cantidad: 0,
+    };
+    g.total += r.amount;
+    g.cantidad += 1;
+    grupos.set(clave, g);
+  }
+  return [...grupos.values()].sort(
+    (a, b) =>
+      Number(a.emisoraId === null) - Number(b.emisoraId === null) ||
+      a.emisora.localeCompare(b.emisora, "es") ||
+      CURRENCIES.indexOf(a.currency) - CURRENCIES.indexOf(b.currency)
+  );
+}
+
 /** 040 — La condición de pago de la empresa, en castellano. */
 export function condicionDePago(
   terms: string | null,
@@ -375,13 +472,17 @@ export function condicionDePago(
  * mano.
  */
 export function avisoDeFacturaRepetida(
-  propia: { contactId: string; companyId: string | null },
-  otras: readonly { contactId: string; companyId: string | null; alumno: string }[]
+  propia: { contactId: string; companyId: string | null; emisoraId?: string | null },
+  otras: readonly { contactId: string; companyId: string | null; alumno: string; emisoraId?: string | null }[]
 ): string | null {
   const sospechosas = otras.filter(
     (o) =>
       o.contactId !== propia.contactId &&
-      !(propia.companyId !== null && o.companyId === propia.companyId)
+      !(propia.companyId !== null && o.companyId === propia.companyId) &&
+      // Cada emisora numera sus facturas: el mismo número en otra emisora es
+      // otra factura. Si alguna de las dos no tiene emisora, no se puede
+      // descartar y se compara solo por el número.
+      !(propia.emisoraId && o.emisoraId && propia.emisoraId !== o.emisoraId)
   );
   if (sospechosas.length === 0) return null;
   const nombres = [...new Set(sospechosas.map((o) => o.alumno))];
@@ -405,6 +506,8 @@ const ENCABEZADO = [
   "Monto",
   "Moneda",
   "Factura",
+  "Fecha de factura",
+  "Empresa emisora",
   "Razón social",
   "RUT",
   "Correo de facturación",
@@ -437,6 +540,8 @@ export function facturacionCsv(filas: readonly FilaFacturacion[]): string {
       r.amount === null ? null : minorToCsv(r.amount, r.currency),
       r.currency,
       r.invoiceNumber,
+      r.invoiceNumber === null ? null : (r.fechaFactura ?? "Sin fecha"),
+      r.invoiceNumber === null ? null : (r.emisora?.nombre ?? SIN_ASIGNAR),
       r.empresa?.razonSocial ?? null,
       r.empresa?.rut ?? null,
       r.empresa?.billingEmail ?? null,

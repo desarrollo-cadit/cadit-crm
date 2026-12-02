@@ -10,6 +10,10 @@ const bodySchema = z
   .object({
     enrollmentIds: z.array(z.string().min(1)).min(1).max(200),
     invoiceNumber: z.string().max(MAX_NUMERO, `El número de factura admite hasta ${MAX_NUMERO} caracteres`).nullable(),
+    /** UNA emisora para toda la factura de la empresa; obligatoria con un número. */
+    issuingCompanyId: z.string().min(1).nullable().optional(),
+    /** UNA fecha de factura para todas las ventas que cubre; obligatoria con un número. */
+    invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha de la factura tiene que ser AAAA-MM-DD").nullable().optional(),
   })
   .strict();
 
@@ -27,7 +31,9 @@ export const PATCH = requireCapability("facturacion.editar", async (session, req
     session.organizationId,
     body.data.enrollmentIds,
     body.data.invoiceNumber,
-    session.userId
+    session.userId,
+    body.data.issuingCompanyId,
+    body.data.invoiceDate
   );
   if (!r.ok) return apiError(r.status, r.code, r.message);
   return Response.json({ facturas: r.facturas, avisos: r.avisos });

@@ -34,6 +34,8 @@ export function ventaDeLaFila(e: RosterEntryDto): VentaDeFila {
       paymentNotes: madre.paymentNotes,
       nationalId: madre.nationalId,
       invoiceNumber: madre.invoiceNumber,
+      issuingCompanyId: madre.issuingCompanyId,
+      invoiceDate: madre.invoiceDate,
       receiptNumber: madre.receiptNumber,
       sellerId: madre.sellerId,
       seller: madre.seller,

@@ -11,6 +11,7 @@ import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SellerField } from "@/components/enrollments/seller-field";
+import { IssuingCompanyField } from "@/components/enrollments/issuing-company-field";
 import type { SellerOption } from "@/lib/vendedores";
 import { notify } from "@/lib/notify";
 import { Modal, useDirty } from "@/components/ui/modal";
@@ -91,6 +92,10 @@ export function EnrollForm({
   const [installments, setInstallments] = useState("");
   const [paymentNotes, setPaymentNotes] = useState("");
   const [invoiceNumber, setInvoiceNumber] = useState("");
+  /** Sin preselección: la empresa que emitió la factura se elige a mano. */
+  const [issuingCompanyId, setIssuingCompanyId] = useState("");
+  /** El día real en que se emitió la factura; sin prellenar. */
+  const [invoiceDate, setInvoiceDate] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
   const [sellerId, setSellerId] = useState("");
   const [companyId, setCompanyId] = useState("");
@@ -165,6 +170,8 @@ export function EnrollForm({
     installments,
     paymentNotes,
     invoiceNumber,
+    issuingCompanyId,
+    invoiceDate,
     receiptNumber,
     sellerId,
     companyId,
@@ -255,6 +262,9 @@ export function EnrollForm({
       installments: sumaAVenta ? null : installments.trim() ? Number(installments) : null,
       paymentNotes: paymentNotes.trim() || null,
       invoiceNumber: invoiceNumber.trim() || null,
+      // Sin número no hay emisora; con número, el servidor exige que venga.
+      issuingCompanyId: invoiceNumber.trim() ? issuingCompanyId || null : undefined,
+      invoiceDate: invoiceNumber.trim() ? invoiceDate || null : undefined,
       receiptNumber: receiptNumber.trim() || null,
       sellerId: sellerId || null,
       companyId: companyId || null,
@@ -528,6 +538,15 @@ export function EnrollForm({
                 onChange={(e) => setInvoiceNumber(e.target.value)}
               />
             </div>
+            {invoiceNumber.trim() && (
+              <IssuingCompanyField id="enr-invoice-issuer" value={issuingCompanyId} onChange={setIssuingCompanyId} />
+            )}
+            {invoiceNumber.trim() && (
+              <div className="space-y-1.5">
+                <Label htmlFor="enr-invoice-date">Fecha de la factura *</Label>
+                <Input id="enr-invoice-date" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="enr-receipt">N° de recibo</Label>
               <Input

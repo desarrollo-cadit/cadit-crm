@@ -7,6 +7,7 @@ import {
   listPayments,
   replaceInstallmentPlan,
 } from "@/server/billing";
+import { emisoraDeLosRecibos } from "@/server/facturacion";
 
 export const dynamic = "force-dynamic";
 
@@ -22,11 +23,13 @@ export const GET = requireCapability(
   "cobranza.ver",
   async (session, _req: Request, ctx: Params) => {
   const { id } = await ctx.params;
-  const [installments, payments] = await Promise.all([
+  const [installments, payments, receiptIssuer] = await Promise.all([
     listInstallments(session.organizationId, id),
     listPayments(session.organizationId, id),
+    // Los recibos no tienen emisora propia: toman la de la factura (o «Sin asignar»).
+    emisoraDeLosRecibos(session.organizationId, id),
   ]);
-  return Response.json({ installments, payments });
+  return Response.json({ installments, payments, receiptIssuer });
 });
 
 const createSchema = z.object({

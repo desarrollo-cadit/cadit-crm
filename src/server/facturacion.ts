@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { montoDeLaVenta } from "@/lib/facturacion-regla";
 import {
   avisoDeFacturaRepetida,
   condicionDePago,
@@ -11,19 +12,77 @@ import {
   type FilaFacturacion,
   type VentaDeEmpresaDeFila,
 } from "@/lib/facturacion";
+import { emisoraDeRecibo, reglaDeEmisora, type EmisoraDeFila } from "@/lib/emisoras";
+import { verificarEmisoraParaFactura, type FalloDeEmisora } from "@/server/issuing-companies";
+import { necesitaZona, reglaDeFechaFactura } from "@/lib/fecha-factura";
+import { hoyEnZona } from "@/lib/recordatorios";
+import { organizationTimezone } from "@/server/finanzas-periodo";
 
 /**
  * 042 — Facturación: la pantalla de lo que falta facturar y las DOS únicas
  * escrituras de `facturacion.editar`.
  *
- * Las escrituras tocan columnas de documento y nada más: el número y quién y
- * cuándo lo anotó. No reusan `updateEnrollmentCommercial` a propósito: esa
+ * Las escrituras tocan columnas de documento y nada más: el número, la empresa
+ * emisora y quién y cuándo lo anotó. No reusan `updateEnrollmentCommercial` a propósito: esa
  * función cambia montos, y una ruta que la llama "solo con el número" está a
  * un campo de body de cambiar el precio (`tests/unit/facturacion-servidor.test.ts`
  * fija las columnas exactas del `set`).
  */
 
 type Fallo = { ok: false; status: 404 | 409 | 422; code: string; message: string };
+
+/**
+ * Las reglas del DOCUMENTO de una factura (la empresa emisora y la fecha de
+ * factura) con su verificación contra la base: las comparten TODAS las
+ * escrituras de `invoiceNumber` (`registrarFactura`, la edición comercial y el
+ * alta de una inscripción). `reglaDeEmisora` y `reglaDeFechaFactura` deciden;
+ * acá solo se comprueba que la emisora elegida exista y esté activa cuando
+ * cambia, y se averigua "hoy" en la zona de la organización solo si la fecha
+ * pedida podría ser futura.
+ */
+export async function resolverDocumentoDeFactura(
+  organizationId: string,
+  input: {
+    numeroNuevo: string | null;
+    numeroActual: string | null;
+    emisoraActual: string | null;
+    emisoraPedida: string | null | undefined;
+    fechaActual: string | null;
+    fechaPedida: string | null | undefined;
+  }
+): Promise<
+  | { ok: true; emisoraId: string | null; fecha: string | null; cambiaDocumento: boolean }
+  | FalloDeEmisora
+  | { ok: false; status: 422; code: "fecha_factura_requerida" | "fecha_factura_invalida"; message: string }
+> {
+  const regla = reglaDeEmisora(input);
+  if (!regla.ok) return { ok: false, status: 422, code: regla.code, message: regla.message };
+
+  const ahora = new Date();
+  const hoy =
+    typeof input.fechaPedida === "string" && necesitaZona(input.fechaPedida, ahora)
+      ? hoyEnZona(ahora, await organizationTimezone(organizationId))
+      : ahora.toISOString().slice(0, 10);
+  const fecha = reglaDeFechaFactura({
+    numeroNuevo: input.numeroNuevo,
+    numeroActual: input.numeroActual,
+    fechaActual: input.fechaActual,
+    fechaPedida: input.fechaPedida,
+    hoy,
+  });
+  if (!fecha.ok) return { ok: false, status: 422, code: fecha.code, message: fecha.message };
+
+  if (regla.verificar && regla.emisoraId) {
+    const rechazo = await verificarEmisoraParaFactura(organizationId, regla.emisoraId);
+    if (rechazo) return rechazo;
+  }
+  return {
+    ok: true,
+    emisoraId: regla.emisoraId,
+    fecha: fecha.fecha,
+    cambiaDocumento: regla.cambiaDocumento || fecha.cambia,
+  };
+}
 
 function nombre(firstName: string | null, lastName: string | null): string {
   return [firstName, lastName].filter((s) => s && s.trim()).join(" ").trim() || "Sin nombre";
@@ -32,6 +91,18 @@ function nombre(firstName: string | null, lastName: string | null): string {
 /* ============================================================
  * La pantalla
  * ============================================================ */
+
+/** La emisora de la factura de una fila, solo si la fila tiene número (sin él no hay emisora). */
+function emisoraDeFila(r: {
+  invoiceNumber: string | null;
+  emisoraId: string | null;
+  emisoraNombre: string | null;
+  emisoraPais: EmisoraDeFila["pais"] | null;
+  emisoraArchivadaAt: Date | null;
+}): EmisoraDeFila | null {
+  if (normalizarNumero(r.invoiceNumber) === null || !r.emisoraId || !r.emisoraNombre || !r.emisoraPais) return null;
+  return { id: r.emisoraId, nombre: r.emisoraNombre, pais: r.emisoraPais, archivada: r.emisoraArchivadaAt !== null };
+}
 
 /**
  * Las ventas de la pestaña pedida, ya con lo que hace falta para facturar.
@@ -61,6 +132,11 @@ export async function listarFacturacion(
       currency: schema.enrollment.currency,
       invoiceNumber: schema.enrollment.invoiceNumber,
       invoiceRecordedAt: schema.enrollment.invoiceRecordedAt,
+      invoiceDate: schema.enrollment.invoiceDate,
+      emisoraId: schema.issuingCompany.id,
+      emisoraNombre: schema.issuingCompany.legalName,
+      emisoraPais: schema.issuingCompany.country,
+      emisoraArchivadaAt: schema.issuingCompany.archivedAt,
       firstName: schema.contact.firstName,
       lastName: schema.contact.lastName,
       archivedAt: schema.contact.archivedAt,
@@ -83,6 +159,7 @@ export async function listarFacturacion(
     .innerJoin(schema.course, eq(schema.cohort.courseId, schema.course.id))
     .leftJoin(schema.seller, eq(schema.enrollment.sellerId, schema.seller.id))
     .leftJoin(schema.company, eq(schema.enrollment.companyId, schema.company.id))
+    .leftJoin(schema.issuingCompany, eq(schema.enrollment.issuingCompanyId, schema.issuingCompany.id))
     .where(
       scoped(
         schema.enrollment.organizationId,
@@ -92,9 +169,15 @@ export async function listarFacturacion(
     )
     .orderBy(asc(schema.cohort.startDate), asc(schema.contact.firstName), asc(schema.contact.lastName));
 
+  // El titular de una venta de empresa es madre y del mismo grupo: su monto está en `rows`.
+  const montoDe = new Map(rows.map((r) => [r.enrollmentId, r.amount] as const));
+  const montoDeVenta = (r: (typeof rows)[number]) =>
+    montoDeLaVenta(r, r.billingEnrollmentId ? montoDe.get(r.billingEnrollmentId) : undefined);
+
   const enVista = rows.filter((r) =>
     enLaVista(
       {
+        montoDeLaVenta: montoDeVenta(r),
         cohortId: r.cohortId,
         parentEnrollmentId: r.parentEnrollmentId,
         courseKind: r.courseKind,
@@ -211,6 +294,8 @@ export async function listarFacturacion(
       currency: r.currency,
       invoiceNumber: normalizarNumero(r.invoiceNumber),
       invoiceRecordedAt: r.invoiceRecordedAt?.toISOString() ?? null,
+      fechaFactura: normalizarNumero(r.invoiceNumber) === null ? null : r.invoiceDate,
+      emisora: emisoraDeFila(r),
       empresa: r.legalName
         ? {
             id: r.companyId!,
@@ -232,26 +317,43 @@ export async function listarFacturacion(
 export type RegistrarFacturaResult =
   | {
       ok: true;
-      factura: { enrollmentId: string; invoiceNumber: string | null; invoiceRecordedAt: string | null };
+      factura: {
+        enrollmentId: string;
+        invoiceNumber: string | null;
+        invoiceRecordedAt: string | null;
+        issuingCompanyId: string | null;
+        invoiceDate: string | null;
+      };
       /** Número repetido en otra persona: se guardó igual (ver `avisoDeFacturaRepetida`). */
       aviso: string | null;
     }
   | Fallo;
 
 /**
- * Anota, corrige o borra el número de factura de una venta.
+ * Anota, corrige o borra el número de factura de una venta, y la empresa
+ * propia que la emitió (`emisoraId`).
+ *
+ * - Con un número, la emisora es OBLIGATORIA (422 `emisora_requerida`), tiene
+ *   que existir en la organización y estar activa; borrar el número la borra.
+ * - Una factura vieja sin emisora se puede asignar SIN cambiar el número: eso
+ *   también estampa quién y cuándo, como un cambio de número.
+ * - `emisoraId` `undefined` = el pedido no habla de ella (se conserva la que
+ *   ya tenía).
  *
  * - Una inscripción HIJA → 422: la plata (y la factura) vive en la madre.
- * - El mismo número que ya tenía → no escribe: reestampar el autor diría que
- *   alguien corrigió algo que no cambió.
- * - Número repetido en otra persona → se guarda y se AVISA (no bloquea: una
- *   factura de empresa cubre a varios).
+ * - El mismo número y la misma emisora que ya tenía → no escribe: reestampar el
+ *   autor diría que alguien corrigió algo que no cambió.
+ * - Número repetido en otra persona de la MISMA emisora (o sin emisora) → se
+ *   guarda y se AVISA (no bloquea: una factura de empresa cubre a varios).
  */
 export async function registrarFactura(
   organizationId: string,
   enrollmentId: string,
   raw: string | null,
-  actorId: string
+  actorId: string,
+  emisoraId?: string | null,
+  /** Día en que se emitió (`AAAA-MM-DD`); obligatorio con un número. */
+  fechaFactura?: string | null
 ): Promise<RegistrarFacturaResult> {
   const db = getDb();
   const [actual] = await db
@@ -262,6 +364,8 @@ export async function registrarFactura(
       parentEnrollmentId: schema.enrollment.parentEnrollmentId,
       invoiceNumber: schema.enrollment.invoiceNumber,
       invoiceRecordedAt: schema.enrollment.invoiceRecordedAt,
+      issuingCompanyId: schema.enrollment.issuingCompanyId,
+      invoiceDate: schema.enrollment.invoiceDate,
     })
     .from(schema.enrollment)
     .where(scoped(schema.enrollment.organizationId, organizationId, eq(schema.enrollment.id, enrollmentId)))
@@ -277,13 +381,24 @@ export async function registrarFactura(
   }
 
   const numero = normalizarNumero(raw);
-  if (numero === normalizarNumero(actual.invoiceNumber)) {
+  const emisora = await resolverDocumentoDeFactura(organizationId, {
+    numeroNuevo: numero,
+    numeroActual: normalizarNumero(actual.invoiceNumber),
+    emisoraActual: actual.issuingCompanyId,
+    emisoraPedida: emisoraId,
+    fechaActual: actual.invoiceDate,
+    fechaPedida: fechaFactura,
+  });
+  if (!emisora.ok) return emisora;
+  if (!emisora.cambiaDocumento && numero === normalizarNumero(actual.invoiceNumber)) {
     return {
       ok: true,
       factura: {
         enrollmentId,
         invoiceNumber: numero,
         invoiceRecordedAt: actual.invoiceRecordedAt?.toISOString() ?? null,
+        issuingCompanyId: actual.issuingCompanyId,
+        invoiceDate: actual.invoiceDate,
       },
       aviso: null,
     };
@@ -295,6 +410,7 @@ export async function registrarFactura(
       .select({
         contactId: schema.enrollment.contactId,
         companyId: schema.enrollment.companyId,
+        issuingCompanyId: schema.enrollment.issuingCompanyId,
         firstName: schema.contact.firstName,
         lastName: schema.contact.lastName,
       })
@@ -311,22 +427,40 @@ export async function registrarFactura(
         )
       );
     aviso = avisoDeFacturaRepetida(
-      { contactId: actual.contactId, companyId: actual.companyId },
-      otras.map((o) => ({ contactId: o.contactId, companyId: o.companyId, alumno: nombre(o.firstName, o.lastName) }))
+      { contactId: actual.contactId, companyId: actual.companyId, emisoraId: emisora.emisoraId },
+      otras.map((o) => ({
+        contactId: o.contactId,
+        companyId: o.companyId,
+        emisoraId: o.issuingCompanyId,
+        alumno: nombre(o.firstName, o.lastName),
+      }))
     );
   }
 
   const ahora = new Date();
   const [fila] = await db
     .update(schema.enrollment)
-    .set({ invoiceNumber: numero, invoiceRecordedAt: ahora, invoiceRecordedBy: actorId, updatedAt: ahora })
+    .set({
+      invoiceNumber: numero,
+      issuingCompanyId: emisora.emisoraId,
+      invoiceDate: emisora.fecha,
+      invoiceRecordedAt: ahora,
+      invoiceRecordedBy: actorId,
+      updatedAt: ahora,
+    })
     .where(scoped(schema.enrollment.organizationId, organizationId, eq(schema.enrollment.id, enrollmentId)))
     .returning({ id: schema.enrollment.id });
   if (!fila) return { ok: false, status: 404, code: "not_found", message: "Inscripción no encontrada" };
 
   return {
     ok: true,
-    factura: { enrollmentId, invoiceNumber: numero, invoiceRecordedAt: ahora.toISOString() },
+    factura: {
+      enrollmentId,
+      invoiceNumber: numero,
+      invoiceRecordedAt: ahora.toISOString(),
+      issuingCompanyId: emisora.emisoraId,
+      invoiceDate: emisora.fecha,
+    },
     aviso,
   };
 }
@@ -336,13 +470,22 @@ export async function registrarFactura(
  * ============================================================ */
 
 export type RegistrarFacturaDeEmpresaResult =
-  | { ok: true; facturas: { enrollmentId: string; invoiceNumber: string | null }[]; avisos: string[] }
+  | {
+      ok: true;
+      facturas: {
+        enrollmentId: string;
+        invoiceNumber: string | null;
+        issuingCompanyId: string | null;
+        invoiceDate: string | null;
+      }[];
+      avisos: string[];
+    }
   | Fallo;
 
 /**
  * 2026-11-06 — Anota UN número de factura en todas las ventas de una empresa
  * en un mismo grupo (a la empresa se le emite una sola factura por sus
- * alumnos). Cada venta se escribe con `registrarFactura`, así que el autor, la
+ * alumnos), con UNA sola emisora para todas: la factura es una. Cada venta se escribe con `registrarFactura`, así que el autor, la
  * fecha y el "no reestampar si no cambió" son los de siempre.
  *
  * Todo o nada: primero se valida que TODAS sean ventas principales de la misma
@@ -354,7 +497,10 @@ export async function registrarFacturaDeEmpresa(
   organizationId: string,
   enrollmentIds: readonly string[],
   raw: string | null,
-  actorId: string
+  actorId: string,
+  emisoraId?: string | null,
+  /** UNA fecha para toda la factura de la empresa. */
+  fechaFactura?: string | null
 ): Promise<RegistrarFacturaDeEmpresaResult> {
   const ids = [...new Set(enrollmentIds)];
   const filas = await getDb()
@@ -389,12 +535,28 @@ export async function registrarFacturaDeEmpresa(
     };
   }
 
-  const facturas: { enrollmentId: string; invoiceNumber: string | null }[] = [];
+  const facturas: {
+    enrollmentId: string;
+    invoiceNumber: string | null;
+    issuingCompanyId: string | null;
+    invoiceDate: string | null;
+  }[] = [];
   const avisos: string[] = [];
   for (const id of ids) {
-    const r = await registrarFactura(organizationId, id, raw, actorId);
-    if (!r.ok) throw new Error(r.message);
-    facturas.push({ enrollmentId: id, invoiceNumber: r.factura.invoiceNumber });
+    const r = await registrarFactura(organizationId, id, raw, actorId, emisoraId, fechaFactura);
+    // Un pedido mal formado (sin emisora, emisora inválida) se rechaza con la
+    // primera venta, antes de escribir nada; un fallo posterior lanza para que
+    // la transacción revierta lo ya escrito.
+    if (!r.ok) {
+      if (facturas.length === 0 && r.status === 422) return r;
+      throw new Error(r.message);
+    }
+    facturas.push({
+      enrollmentId: id,
+      invoiceNumber: r.factura.invoiceNumber,
+      issuingCompanyId: r.factura.issuingCompanyId,
+      invoiceDate: r.factura.invoiceDate,
+    });
     if (r.aviso && !avisos.includes(r.aviso)) avisos.push(r.aviso);
   }
   return { ok: true, facturas, avisos };
@@ -403,6 +565,24 @@ export async function registrarFacturaDeEmpresa(
 /* ============================================================
  * Recibo (en el pago)
  * ============================================================ */
+
+/**
+ * La emisora que se le muestra a los recibos de una inscripción: la de SU
+ * factura (la titular, en una venta de empresa: los pagos viven en ella y se
+ * mudan con ella si la venta pasa a otra). Se deriva al leer, no se guarda;
+ * «Sin asignar» mientras la factura no exista o no tenga emisora, así que
+ * anotar el recibo antes que la factura sigue funcionando.
+ */
+export async function emisoraDeLosRecibos(organizationId: string, enrollmentId: string): Promise<string> {
+  const [fila] = await getDb()
+    .select({ invoiceNumber: schema.enrollment.invoiceNumber, nombre: schema.issuingCompany.legalName })
+    .from(schema.enrollment)
+    .leftJoin(schema.issuingCompany, eq(schema.enrollment.issuingCompanyId, schema.issuingCompany.id))
+    .where(scoped(schema.enrollment.organizationId, organizationId, eq(schema.enrollment.id, enrollmentId)))
+    .limit(1);
+  const conFactura = fila && normalizarNumero(fila.invoiceNumber) !== null && fila.nombre;
+  return emisoraDeRecibo(conFactura ? { nombre: fila.nombre! } : null);
+}
 
 export type RegistrarReciboResult =
   | { ok: true; recibo: { paymentId: string; receiptNumber: string | null; receiptRecordedAt: string | null } }

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { parseQuery, requireCapability } from "@/lib/api";
 import { sessionCapabilities } from "@/lib/capabilities";
 import { listarFacturacion } from "@/server/facturacion";
+import { listIssuingCompanies } from "@/server/issuing-companies";
 
 export const dynamic = "force-dynamic";
 
@@ -28,5 +29,8 @@ export const GET = requireCapability("cobranza.ver", async (session, req: Reques
   // Cédula y celular son datos de contacto: viajan solo con `contactos.ver`.
   const conContacto = sessionCapabilities(session).includes("contactos.ver");
   const filas = await listarFacturacion(session.organizationId, estado, conContacto);
-  return Response.json({ estado, filas });
+  // Nuestras empresas, para elegir la emisora al facturar y para el filtro. No
+  // lleva plata ni datos de contacto, así que viaja con `cobranza.ver`.
+  const emisoras = await listIssuingCompanies(session.organizationId);
+  return Response.json({ estado, filas, emisoras });
 });

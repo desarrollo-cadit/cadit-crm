@@ -40,10 +40,13 @@ import {
   MAX_NUMERO,
   agruparPorEmpresa,
   contadoresDeFacturacion,
+  emisoraComun,
   facturaComun,
+  fechaComun,
   facturacionCsv,
   filtrarFacturacion,
   normalizarNumero,
+  totalesPorEmisora,
   totalesPorMoneda,
   type BloqueDeFacturacion,
   type EstadoFacturacion,
@@ -51,6 +54,7 @@ import {
   type FiltrosFacturacion,
   type ResumenDeCobro,
 } from "@/lib/facturacion";
+import { PAIS_DE_EMISORA, SIN_ASIGNAR, type EmisoraDeFila } from "@/lib/emisoras";
 
 /**
  * 042 — Facturación: las ventas que faltan facturar, y las facturadas para
@@ -66,7 +70,10 @@ import {
  *   el servidor dice que no, la fila vuelve a su lugar y se avisa.
  */
 
-type Respuesta = { estado: EstadoFacturacion; filas: FilaFacturacion[] };
+/** Una de nuestras empresas, como la manda `GET /api/facturacion`. */
+type Emisora = { id: string; legalName: string; country: EmisoraDeFila["pais"]; archived: boolean };
+
+type Respuesta = { estado: EstadoFacturacion; filas: FilaFacturacion[]; emisoras: Emisora[] };
 
 /** Centésimos → "$5.245,32" (`src/lib/money.ts`). */
 const dinero = (n: number, c: string) => formatAmount(n, c);
@@ -89,8 +96,8 @@ const OPCION_DE_EMPRESA: Record<FiltrosFacturacion["empresa"], string> = {
   sin: "Solo sin empresa",
 };
 
-/** Alumno, curso, inicio, vendedor, monto, empresa, cobro, factura. */
-const COLUMNAS = 8;
+/** Alumno, curso, inicio, vendedor, monto, empresa, cobro, fecha de factura, emisora, factura. */
+const COLUMNAS = 10;
 
 const FILTROS_INICIALES: FiltrosFacturacion = {
   cohortId: null,
@@ -112,6 +119,7 @@ export function FacturacionClient({
   puedeCorregirCobro = false,
   initialTab = "pendientes",
   initialCohortId = null,
+  puedeConfigurarEmisoras = false,
 }: {
   puedeFacturar: boolean;
   /** `cobranza.registrar`: armar el plan y registrar pagos desde la venta. */
@@ -122,9 +130,17 @@ export function FacturacionClient({
   initialTab?: PestanaFacturacion;
   /** 2026-10-26 — De `?grupo=<id>`: abre filtrada por ese grupo. */
   initialCohortId?: string | null;
+  /** `configuracion.editar`: ofrecer el enlace a la pantalla donde se cargan nuestras empresas. */
+  puedeConfigurarEmisoras?: boolean;
 }) {
   const [estado, setEstado] = usePestanaEnUrl<EstadoFacturacion>(initialTab);
   const [filas, setFilas] = useState<FilaFacturacion[]>([]);
+  /** Nuestras empresas (con las archivadas): para elegir la que emite y para el filtro. */
+  const [emisoras, setEmisoras] = useState<Emisora[]>([]);
+  /** La emisora elegida en cada fila (id de inscripción) o bloque de empresa (clave); sin elegir = la que ya tiene. */
+  const [emisorasElegidas, setEmisorasElegidas] = useState<Record<string, string>>({});
+  /** La fecha de factura escrita en cada fila o bloque (sin elegir = la que ya tiene). Sin prellenar. */
+  const [fechasElegidas, setFechasElegidas] = useState<Record<string, string>>({});
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filtros, setFiltros] = useState<FiltrosFacturacion>({
@@ -157,7 +173,12 @@ export function FacturacionClient({
       }
       const data = (await res.json()) as Respuesta;
       setFilas(data.filas);
-      if (!silencioso) setBorradores({});
+      setEmisoras(data.emisoras ?? []);
+      if (!silencioso) {
+        setBorradores({});
+        setEmisorasElegidas({});
+        setFechasElegidas({});
+      }
     },
     [estado]
   );
@@ -189,11 +210,14 @@ export function FacturacionClient({
   const visibles = useMemo(() => filtrarFacturacion(filas, filtros), [filas, filtros]);
   const bloques = useMemo(() => agruparPorEmpresa(visibles), [visibles]);
   const totales = useMemo(() => totalesPorMoneda(visibles), [visibles]);
+  const totalesDeEmisora = useMemo(() => totalesPorEmisora(visibles), [visibles]);
   const contadores = useMemo(() => contadoresDeFacturacion(filas, filtros), [filas, filtros]);
   const nombreDeGrupo = filtros.cohortId
     ? (cohortes.find(([id]) => id === filtros.cohortId)?.[1] ?? "Otro grupo")
     : null;
   const busqueda = filtros.busqueda ?? "";
+  const etiquetaDeFiltroDeEmisora = (k: string) =>
+    k === "sin" ? SIN_ASIGNAR : (emisoras.find((e) => e.id === k)?.legalName ?? "Otra");
   const filtrosActivos: FiltroActivo[] = [
     ...(busqueda.trim()
       ? [{ clave: "q", etiqueta: `“${busqueda.trim()}”`, quitar: () => setFiltro("busqueda", "") }]
@@ -203,6 +227,29 @@ export function FacturacionClient({
       : []),
     ...(filtros.empresa !== "todas"
       ? [{ clave: "empresa", etiqueta: OPCION_DE_EMPRESA[filtros.empresa], quitar: () => setFiltro("empresa", "todas") }]
+      : []),
+    ...(filtros.emisora && filtros.emisora !== "todas"
+      ? [
+          {
+            clave: "emisora",
+            etiqueta: `Emisora: ${etiquetaDeFiltroDeEmisora(filtros.emisora)}`,
+            quitar: () => setFiltro("emisora", "todas"),
+          },
+        ]
+      : []),
+    ...(filtros.facturaDesde || filtros.facturaHasta
+      ? [
+          {
+            clave: "fecha-factura",
+            etiqueta: [
+              filtros.facturaDesde ? `Factura desde ${dia(filtros.facturaDesde)}` : null,
+              filtros.facturaHasta ? `${filtros.facturaDesde ? "hasta" : "Factura hasta"} ${dia(filtros.facturaHasta)}` : null,
+            ]
+              .filter(Boolean)
+              .join(" "),
+            quitar: () => setFiltros((f) => ({ ...f, facturaDesde: null, facturaHasta: null })),
+          },
+        ]
       : []),
     ...(filtros.soloConfirmadas
       ? [{ clave: "confirmadas", etiqueta: "Solo grupos confirmados", quitar: () => setFiltro("soloConfirmadas", false) }]
@@ -230,10 +277,58 @@ export function FacturacionClient({
     setFiltros((f) => ({ ...f, [k]: v }));
   }
 
+  const emisorasActivas = emisoras.filter((e) => !e.archived);
+  /** Las que se pueden elegir para una factura nueva, más la que esta ya tiene aunque se haya archivado. */
+  const opcionesDeEmisora = (actualId: string | null) =>
+    emisoras.filter((e) => !e.archived || e.id === actualId);
+  const emisoraDeId = (id: string | null): EmisoraDeFila | null => {
+    const e = id ? emisoras.find((x) => x.id === id) : undefined;
+    return e ? { id: e.id, nombre: e.legalName, pais: e.country, archivada: e.archived } : null;
+  };
+  /** El nombre con su país: dos emisoras pueden llamarse parecido en países distintos. */
+  const rotuloDeEmisora = (e: Emisora) => `${e.legalName} (${PAIS_DE_EMISORA[e.country]})${e.archived ? " · archivada" : ""}`;
+  const sinEmisorasConfiguradas = emisorasActivas.length === 0;
+
+  function selectorDeEmisora(opts: {
+    id: string;
+    etiqueta: string;
+    actualId: string | null;
+    elegidaId: string;
+    onChange: (v: string) => void;
+  }) {
+    return (
+      <Select
+        className="h-8 w-44"
+        id={opts.id}
+        aria-label={opts.etiqueta}
+        value={opts.elegidaId}
+        onChange={(e) => opts.onChange(e.target.value)}
+      >
+        <option value="">Elegí la empresa emisora</option>
+        {opcionesDeEmisora(opts.actualId).map((e) => (
+          <option key={e.id} value={e.id}>
+            {rotuloDeEmisora(e)}
+          </option>
+        ))}
+      </Select>
+    );
+  }
+
   async function guardar(fila: FilaFacturacion) {
     const numero = normalizarNumero(borradores[fila.enrollmentId] ?? fila.invoiceNumber ?? "");
-    if (numero === fila.invoiceNumber) return;
+    const emisoraId = numero === null ? "" : (emisorasElegidas[fila.enrollmentId] ?? fila.emisora?.id ?? "");
+    const fecha = numero === null ? "" : (fechasElegidas[fila.enrollmentId] ?? fila.fechaFactura ?? "");
+    if (numero === fila.invoiceNumber && emisoraId === (fila.emisora?.id ?? "") && fecha === (fila.fechaFactura ?? "")) return;
     if (estado === "pendientes" && numero === null) return;
+    // Con número, la emisora y la fecha son obligatorias (el servidor también lo exige).
+    if (numero !== null && !emisoraId) {
+      notify.error("Elegí qué empresa emitió la factura.");
+      return;
+    }
+    if (numero !== null && !fecha) {
+      notify.error("Indicá la fecha de la factura.");
+      return;
+    }
 
     // Optimista: en Pendientes, una fila con número se va; en Facturadas, una
     // fila a la que se le borra el número vuelve a Pendientes (se va de acá).
@@ -242,14 +337,18 @@ export function FacturacionClient({
     setFilas((fs) =>
       sale
         ? fs.filter((f) => f.enrollmentId !== fila.enrollmentId)
-        : fs.map((f) => (f.enrollmentId === fila.enrollmentId ? { ...f, invoiceNumber: numero } : f))
+        : fs.map((f) =>
+            f.enrollmentId === fila.enrollmentId
+              ? { ...f, invoiceNumber: numero, emisora: emisoraDeId(emisoraId || null), fechaFactura: fecha || null }
+              : f
+          )
     );
     setGuardando((g) => ({ ...g, [fila.enrollmentId]: true }));
 
     const res = await fetch(`/api/enrollments/${fila.enrollmentId}/invoice`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ invoiceNumber: numero }),
+      body: JSON.stringify({ invoiceNumber: numero, issuingCompanyId: emisoraId || null, invoiceDate: fecha || null }),
     }).catch(() => null);
     setGuardando((g) => ({ ...g, [fila.enrollmentId]: false }));
 
@@ -263,6 +362,14 @@ export function FacturacionClient({
       const { [fila.enrollmentId]: _, ...resto } = b;
       return resto;
     });
+    setEmisorasElegidas((b) => {
+      const { [fila.enrollmentId]: _, ...resto } = b;
+      return resto;
+    });
+    setFechasElegidas((b) => {
+      const { [fila.enrollmentId]: _, ...resto } = b;
+      return resto;
+    });
     if (data.aviso) notify.warning(data.aviso);
     else if (numero === null) notify.success(`Se borró la factura de ${fila.alumno}: vuelve a Pendientes.`);
     else notify.success(`Factura ${numero} anotada para ${fila.alumno}.`);
@@ -272,19 +379,38 @@ export function FacturacionClient({
   async function guardarDeEmpresa(b: Extract<BloqueDeFacturacion, { tipo: "empresa" }>) {
     const numero = normalizarNumero(borradoresDeEmpresa[b.clave] ?? facturaComun(b.filas) ?? "");
     if (estado === "pendientes" && numero === null) return;
+    const emisoraId = numero === null ? "" : (emisorasElegidas[b.clave] ?? emisoraComun(b.filas) ?? "");
+    if (numero !== null && !emisoraId) {
+      notify.error("Elegí qué empresa emitió la factura.");
+      return;
+    }
+    const fecha = numero === null ? "" : (fechasElegidas[b.clave] ?? fechaComun(b.filas) ?? "");
+    if (numero !== null && !fecha) {
+      notify.error("Indicá la fecha de la factura.");
+      return;
+    }
     const ids = b.filas.map((f) => f.enrollmentId);
     const anterior = filas;
     const sale = (estado === "pendientes") === (numero !== null);
     setFilas((fs) =>
       sale
         ? fs.filter((f) => !ids.includes(f.enrollmentId))
-        : fs.map((f) => (ids.includes(f.enrollmentId) ? { ...f, invoiceNumber: numero } : f))
+        : fs.map((f) =>
+            ids.includes(f.enrollmentId)
+              ? { ...f, invoiceNumber: numero, emisora: emisoraDeId(emisoraId || null), fechaFactura: fecha || null }
+              : f
+          )
     );
     setGuardando((g) => ({ ...g, [b.clave]: true }));
     const res = await fetch("/api/facturacion/empresa", {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ enrollmentIds: ids, invoiceNumber: numero }),
+      body: JSON.stringify({
+        enrollmentIds: ids,
+        invoiceNumber: numero,
+        issuingCompanyId: emisoraId || null,
+        invoiceDate: fecha || null,
+      }),
     }).catch(() => null);
     setGuardando((g) => ({ ...g, [b.clave]: false }));
     if (!res?.ok) {
@@ -294,6 +420,14 @@ export function FacturacionClient({
     }
     const data = (await res.json()) as { avisos: string[] };
     setBorradoresDeEmpresa((d) => {
+      const { [b.clave]: _, ...resto } = d;
+      return resto;
+    });
+    setEmisorasElegidas((d) => {
+      const { [b.clave]: _, ...resto } = d;
+      return resto;
+    });
+    setFechasElegidas((d) => {
       const { [b.clave]: _, ...resto } = d;
       return resto;
     });
@@ -381,9 +515,41 @@ export function FacturacionClient({
     );
   }
 
+  /** El día en que se emitió la factura: «Sin fecha» si es anterior a la columna; «—» si todavía no hay factura. */
+  function celdaDeFecha(f: FilaFacturacion) {
+    if (f.invoiceNumber === null) return <span className="text-muted-foreground">—</span>;
+    if (!f.fechaFactura) return <span className="text-warning">Sin fecha</span>;
+    return <span className="whitespace-nowrap">{dia(f.fechaFactura)}</span>;
+  }
+
+  /** El texto del botón de una factura ya cargada según lo que le falte. */
+  const etiquetaDeCorreccion = (sinEmisora: boolean, sinFecha: boolean, todos: boolean) => {
+    const faltan = sinEmisora && sinFecha ? "empresa y fecha" : sinEmisora ? "empresa" : sinFecha ? "fecha" : null;
+    return faltan ? (todos ? "Asignar a todos" : `Asignar ${faltan}`) : todos ? "Corregir a todos" : "Corregir";
+  };
+
+  /** La emisora de la factura: «Sin asignar» si la factura es anterior a la lista; «—» si todavía no hay factura. */
+  function celdaDeEmisora(f: FilaFacturacion) {
+    if (f.invoiceNumber === null) return <span className="text-muted-foreground">—</span>;
+    if (!f.emisora) return <span className="text-warning">{SIN_ASIGNAR}</span>;
+    return (
+      <>
+        <span className="block text-sm">
+          <Resaltado texto={f.emisora.nombre} busqueda={busqueda} />
+        </span>
+        <span className="block text-muted-foreground">
+          {PAIS_DE_EMISORA[f.emisora.pais]}
+          {f.emisora.archivada && " · archivada"}
+        </span>
+      </>
+    );
+  }
+
   /** Una venta; `enGrupo` = va debajo del encabezado de su empresa, que lleva la factura única. */
   function renderVenta(f: FilaFacturacion, enGrupo: boolean, ventaEnBloque = false) {
   const borrador = borradores[f.enrollmentId] ?? f.invoiceNumber ?? "";
+  const emisoraElegida = emisorasElegidas[f.enrollmentId] ?? f.emisora?.id ?? "";
+  const fechaElegida = fechasElegidas[f.enrollmentId] ?? f.fechaFactura ?? "";
                     return (
       <>
       <TableRow key={f.enrollmentId} className="hover:bg-subtle">
@@ -451,6 +617,8 @@ export function FacturacionClient({
                               )}
                             </TableCell>
                             <TableCell>{celdaDeCobro(f, ventaEnBloque)}</TableCell>
+                            <TableCell className="text-xs">{celdaDeFecha(f)}</TableCell>
+                            <TableCell className="text-xs">{celdaDeEmisora(f)}</TableCell>
                             <TableCell>
                               {enGrupo ? (
                                 (f.invoiceNumber ?? <span className="text-muted-foreground">—</span>)
@@ -462,6 +630,20 @@ export function FacturacionClient({
                                     void guardar(f);
                                   }}
                                 >
+                                  {selectorDeEmisora({
+                                    id: `emisora-${f.enrollmentId}`,
+                                    etiqueta: `Empresa emisora de la factura de ${f.alumno}`,
+                                    actualId: f.emisora?.id ?? null,
+                                    elegidaId: emisoraElegida,
+                                    onChange: (v) => setEmisorasElegidas((m) => ({ ...m, [f.enrollmentId]: v })),
+                                  })}
+                                  <Input
+                                    type="date"
+                                    className="h-8 w-36"
+                                    aria-label={`Fecha de la factura de ${f.alumno}`}
+                                    value={fechaElegida}
+                                    onChange={(e) => setFechasElegidas((m) => ({ ...m, [f.enrollmentId]: e.target.value }))}
+                                  />
                                   <Input
                                     className="h-8 w-32"
                                     maxLength={MAX_NUMERO}
@@ -478,11 +660,18 @@ export function FacturacionClient({
                                     variant="outline"
                                     disabled={
                                       guardando[f.enrollmentId] ||
-                                      normalizarNumero(borrador) === f.invoiceNumber ||
-                                      (estado === "pendientes" && normalizarNumero(borrador) === null)
+                                      (estado === "pendientes" && normalizarNumero(borrador) === null) ||
+                                      (normalizarNumero(borrador) === f.invoiceNumber &&
+                                        (normalizarNumero(borrador) === null ||
+                                          (emisoraElegida === (f.emisora?.id ?? "") && fechaElegida === (f.fechaFactura ?? "")))) ||
+                                      (normalizarNumero(borrador) !== null && (!emisoraElegida || !fechaElegida))
                                     }
                                   >
-                                    {estado === "pendientes" ? "Registrar factura" : "Corregir"}
+                                    {estado === "pendientes"
+                                      ? "Registrar factura"
+                                      : normalizarNumero(borrador) === f.invoiceNumber
+                                        ? etiquetaDeCorreccion(!f.emisora, !f.fechaFactura, false)
+                                        : "Corregir"}
                                   </Button>
                                 </form>
                               ) : (
@@ -512,6 +701,10 @@ export function FacturacionClient({
   function renderEncabezadoDeEmpresa(b: Extract<BloqueDeFacturacion, { tipo: "empresa" }>) {
     const comun = facturaComun(b.filas);
     const borrador = borradoresDeEmpresa[b.clave] ?? comun ?? "";
+    const emisoraDelBloque = emisoraComun(b.filas);
+    const emisoraElegida = emisorasElegidas[b.clave] ?? emisoraDelBloque ?? "";
+    const fechaDelBloque = fechaComun(b.filas);
+    const fechaElegida = fechasElegidas[b.clave] ?? fechaDelBloque ?? "";
     const monedas = new Set(b.filas.map((f) => f.currency));
     const unaMoneda = monedas.size === 1 ? [...monedas][0]! : null;
     const pactado = b.filas.reduce((s, f) => s + (f.amount ?? 0), 0);
@@ -589,6 +782,11 @@ export function FacturacionClient({
               Tienen números de factura distintos: anotar uno acá los unifica.
             </span>
           )}
+          {!distintos && comun !== null && (emisoraDelBloque === null || fechaDelBloque === null) && (
+            <span className="block text-xs text-warning">
+              A la factura le falta la empresa emisora o la fecha: completalas y tocá «Asignar a todos».
+            </span>
+          )}
         </TableCell>
         <TableCell>
           {puedeFacturar ? (
@@ -599,6 +797,20 @@ export function FacturacionClient({
                 void guardarDeEmpresa(b);
               }}
             >
+              {selectorDeEmisora({
+                id: `emisora-${b.clave}`,
+                etiqueta: `Empresa emisora de la factura de ${b.empresa.razonSocial}`,
+                actualId: emisoraDelBloque,
+                elegidaId: emisoraElegida,
+                onChange: (v) => setEmisorasElegidas((m) => ({ ...m, [b.clave]: v })),
+              })}
+              <Input
+                type="date"
+                className="h-8 w-36"
+                aria-label={`Fecha de la factura de ${b.empresa.razonSocial}`}
+                value={fechaElegida}
+                onChange={(e) => setFechasElegidas((m) => ({ ...m, [b.clave]: e.target.value }))}
+              />
               <Input
                 className="h-8 w-32"
                 maxLength={MAX_NUMERO}
@@ -613,11 +825,18 @@ export function FacturacionClient({
                 variant="outline"
                 disabled={
                   guardando[b.clave] ||
-                  normalizarNumero(borrador) === comun ||
-                  (estado === "pendientes" && normalizarNumero(borrador) === null)
+                  (estado === "pendientes" && normalizarNumero(borrador) === null) ||
+                  (normalizarNumero(borrador) === comun &&
+                    (normalizarNumero(borrador) === null ||
+                      (emisoraElegida === (emisoraDelBloque ?? "") && fechaElegida === (fechaDelBloque ?? "")))) ||
+                  (normalizarNumero(borrador) !== null && (!emisoraElegida || !fechaElegida))
                 }
               >
-                {estado === "pendientes" ? "Registrar a todos" : "Corregir a todos"}
+                {estado === "pendientes"
+                  ? "Registrar a todos"
+                  : normalizarNumero(borrador) === comun
+                    ? etiquetaDeCorreccion(emisoraDelBloque === null, fechaDelBloque === null, true)
+                    : "Corregir a todos"}
               </Button>
             </form>
           ) : (
@@ -655,6 +874,20 @@ export function FacturacionClient({
               : " Para anotar números hace falta el permiso de registrar facturas."}
           </p>
         </div>
+
+        {sinEmisorasConfiguradas && (
+          <p className="rounded-md border border-warning-border bg-warning-soft px-4 py-3 text-sm text-warning" role="status">
+            Todavía no hay empresas emisoras cargadas, y toda factura con número lleva la empresa que la emitió.
+            {puedeConfigurarEmisoras ? (
+              <>
+                {" "}
+                Cargalas en <Link href="/settings/empresas-emisoras" className="font-medium underline">Ajustes → Nuestras empresas</Link>.
+              </>
+            ) : (
+              " Pedile a quien administra la instancia que las cargue en Ajustes → Nuestras empresas."
+            )}
+          </p>
+        )}
 
         {/* 2026-10-30 — Las pestañas siguen en la URL (`?tab=`); se ven como control segmentado. */}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -741,6 +974,51 @@ export function FacturacionClient({
               </>
             )}
           </Desplegable>
+          {estado === "facturadas" && emisoras.length > 0 && (
+            <Desplegable
+              etiqueta="Emisora"
+              valor={!filtros.emisora || filtros.emisora === "todas" ? "Todas" : etiquetaDeFiltroDeEmisora(filtros.emisora)}
+              activo={!!filtros.emisora && filtros.emisora !== "todas"}
+            >
+              {(cerrar) => (
+                <>
+                  <OpcionUnica
+                    elegida={!filtros.emisora || filtros.emisora === "todas"}
+                    cantidad={contadores.todasLasEmisoras}
+                    onElegir={() => {
+                      setFiltro("emisora", "todas");
+                      cerrar();
+                    }}
+                  >
+                    Todas las emisoras
+                  </OpcionUnica>
+                  {emisoras.map((e) => (
+                    <OpcionUnica
+                      key={e.id}
+                      elegida={filtros.emisora === e.id}
+                      cantidad={contadores.emisoras.get(e.id) ?? 0}
+                      onElegir={() => {
+                        setFiltro("emisora", e.id);
+                        cerrar();
+                      }}
+                    >
+                      {rotuloDeEmisora(e)}
+                    </OpcionUnica>
+                  ))}
+                  <OpcionUnica
+                    elegida={filtros.emisora === "sin"}
+                    cantidad={contadores.emisoras.get("sin") ?? 0}
+                    onElegir={() => {
+                      setFiltro("emisora", "sin");
+                      cerrar();
+                    }}
+                  >
+                    {SIN_ASIGNAR}
+                  </OpcionUnica>
+                </>
+              )}
+            </Desplegable>
+          )}
           <Desplegable
             etiqueta="Grupos"
             valor={filtros.soloConfirmadas ? "Solo confirmados" : "Todos"}
@@ -771,6 +1049,15 @@ export function FacturacionClient({
               </>
             )}
           </Desplegable>
+          {estado === "facturadas" && (
+            <RangoDeFechas
+              etiqueta="Factura desde"
+              desde={filtros.facturaDesde ?? ""}
+              hasta={filtros.facturaHasta ?? ""}
+              onDesde={(v) => setFiltro("facturaDesde", v || null)}
+              onHasta={(v) => setFiltro("facturaHasta", v || null)}
+            />
+          )}
           <RangoDeFechas
             etiqueta="Inicio desde"
             desde={filtros.desde ?? ""}
@@ -812,6 +1099,8 @@ export function FacturacionClient({
                   <TableHead className="text-right">Monto</TableHead>
                   <TableHead>Empresa</TableHead>
                   <TableHead>Cobro</TableHead>
+                  <TableHead>Fecha de factura</TableHead>
+                  <TableHead>Empresa emisora</TableHead>
                   <TableHead>Factura</TableHead>
                 </TableRow>
               </TableHeader>
@@ -862,6 +1151,21 @@ export function FacturacionClient({
               </span>
             )}
           </footer>
+          {estado === "facturadas" && totalesDeEmisora.length > 0 && (
+            <div className="space-y-1 text-sm" aria-label="Total facturado por empresa emisora y moneda">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Facturado por empresa emisora
+              </p>
+              <ul className="flex flex-wrap gap-x-6 gap-y-1">
+                {totalesDeEmisora.map((t) => (
+                  <li key={`${t.emisoraId ?? "sin"}-${t.currency}`} className="tabular-nums">
+                    {t.emisora} · {t.currency}: <strong>{dinero(t.total, t.currency)}</strong>
+                    <span className="text-muted-foreground"> ({t.cantidad})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {estado === "facturadas" && puedeFacturar && (
             <p className="text-xs text-muted-foreground">
               Para borrar un número cargado por error, vaciá el campo y tocá «Corregir»: la venta vuelve a

@@ -18,6 +18,10 @@ const patchSchema = z.object({
   paymentNotes: z.string().max(2000).nullable().optional(),
   nationalId: z.string().max(120).nullable().optional(),
   invoiceNumber: z.string().max(120).nullable().optional(),
+  /** La empresa PROPIA que emitió la factura: obligatoria al anotar o cambiar un número. */
+  issuingCompanyId: z.string().min(1).nullable().optional(),
+  /** El día en que se emitió la factura (AAAA-MM-DD): obligatorio con un número. */
+  invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha de la factura tiene que ser AAAA-MM-DD").nullable().optional(),
   receiptNumber: z.string().max(120).nullable().optional(),
   sellerId: z.string().min(1).nullable().optional(),
   companyId: z.string().min(1).nullable().optional(),

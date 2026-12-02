@@ -40,6 +40,7 @@ export default async function FacturacionPage({
         puedeCorregirCobro={caps.includes("cobranza.editar")}
         initialTab={leerPestana(tab, PESTANAS_FACTURACION, "pendientes")}
         initialCohortId={grupoInicial}
+        puedeConfigurarEmisoras={caps.includes("configuracion.editar")}
       />
     </div>
   );

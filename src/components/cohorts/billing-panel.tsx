@@ -86,6 +86,8 @@ export function BillingPanel({
 }) {
   const [installments, setInstallments] = useState<Installment[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  /** La emisora de la factura, que los recibos toman (derivada: no hay campo propio). */
+  const [receiptIssuer, setReceiptIssuer] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [count, setCount] = useState("3");
   const [firstDueDate, setFirstDueDate] = useState("");
@@ -100,9 +102,14 @@ export function BillingPanel({
   const refetch = useCallback(async () => {
     const res = await fetch(`/api/enrollments/${enrollmentId}/installments`).catch(() => null);
     if (res?.ok) {
-      const data = (await res.json()) as { installments: Installment[]; payments: Payment[] };
+      const data = (await res.json()) as {
+        installments: Installment[];
+        payments: Payment[];
+        receiptIssuer?: string;
+      };
       setInstallments(data.installments);
       setPayments(data.payments);
+      setReceiptIssuer(data.receiptIssuer ?? null);
     }
     setLoading(false);
   }, [enrollmentId]);
@@ -313,7 +320,7 @@ export function BillingPanel({
                 {p.installmentId
                   ? ` · cuota #${installments.find((i) => i.id === p.installmentId)?.number ?? "?"}`
                   : " · a cuenta"}
-                {p.receiptNumber ? ` · recibo ${p.receiptNumber}` : ""}
+                {p.receiptNumber ? ` · recibo ${p.receiptNumber}${receiptIssuer ? ` · emisora: ${receiptIssuer}` : ""}` : ""}
               </span>
               {!p.voidedAt && puedeAnotarRecibo && (
                 <button

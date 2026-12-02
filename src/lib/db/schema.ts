@@ -901,6 +901,41 @@ export const seller = pgTable(
 );
 
 /**
+ * Nuestras empresas: las razones sociales PROPIAS del negocio que emiten
+ * facturas (p. ej. una uruguaya y una paraguaya). Es otra cosa que `company`
+ * (los clientes a los que se les vende): nunca se mezclan en una misma lista.
+ *
+ * Nunca se borra: se archiva. Una factura vieja sigue apuntando a la emisora
+ * aunque hoy esté archivada, y la lista de la pantalla deja de ofrecerla para
+ * facturas nuevas. La razón social es única por organización sin mirar
+ * mayúsculas ni espacios sobrantes.
+ */
+export const ISSUING_COUNTRIES = ["uruguay", "paraguay"] as const;
+export type IssuingCountry = (typeof ISSUING_COUNTRIES)[number];
+
+export const issuingCompany = pgTable(
+  "issuing_company",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    legalName: text("legal_name").notNull(),
+    country: text("country", { enum: ISSUING_COUNTRIES }).notNull(),
+    /** RUT (Uruguay) o RUC (Paraguay); opcional. */
+    taxId: text("tax_id"),
+    archivedAt: timestamp("archived_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("issuing_company_org_idx").on(t.organizationId),
+    uniqueIndex("issuing_company_org_name_uq").on(t.organizationId, sql`lower(btrim(${t.legalName}))`),
+    check("issuing_company_name_present", sql`length(trim(${t.legalName})) between 1 and 160`),
+  ]
+);
+
+/**
  * 004 — Reemplaza a `lead`. `cohort_id` NULL = lead general de ventas de la
  * academia (mismo rol que el `lead` de antes, sin cambio de comportamiento);
  * con `cohort_id` asignada, es la inscripción a esa cohorte puntual. Un mismo
@@ -987,6 +1022,23 @@ export const enrollment = pgTable(
     invoiceRecordedAt: timestamp("invoice_recorded_at"),
     invoiceRecordedBy: text("invoice_recorded_by").references(() => user.id, {
       onDelete: "set null",
+    }),
+    /**
+     * Qué empresa PROPIA emitió la factura (`issuing_company`). NULL = "Sin
+     * asignar": las facturas anteriores a esta columna no se adivinan. Con un
+     * número de factura el servidor la exige; sin número siempre queda NULL.
+     * El recibo de un pago no tiene campo propio: toma la de la factura de la
+     * inscripción (`emisoraDeRecibo`). `restrict`: una emisora no se borra.
+     */
+    /**
+     * La FECHA DE FACTURA: el día real en que se emitió (no `invoiceRecordedAt`,
+     * que es cuándo se cargó). Día de calendario sin zona (`date` como texto
+     * AAAA-MM-DD). NULL = «Sin fecha»: las facturas anteriores no se adivinan.
+     * Con número de factura el servidor la exige; sin número queda NULL.
+     */
+    invoiceDate: date("invoice_date", { mode: "string" }),
+    issuingCompanyId: text("issuing_company_id").references(() => issuingCompany.id, {
+      onDelete: "restrict",
     }),
     /**
      * Legado de 005. Desde 008 (DV-006) el recibo es del PAGO

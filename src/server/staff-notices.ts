@@ -3,6 +3,7 @@ import { getEnv } from "@/lib/env";
 import { getDb, getRootDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
+import { montoDeLaVenta } from "@/lib/facturacion-regla";
 import { withOrganizationScope } from "@/lib/db/with-tenant";
 import { sendMail } from "@/lib/m365/client";
 import {
@@ -206,6 +207,7 @@ async function inscripcionesParaFacturar(organizationId: string, cohortId: strin
       parentEnrollmentId: schema.enrollment.parentEnrollmentId,
       invoiceNumber: schema.enrollment.invoiceNumber,
       amount: schema.enrollment.amount,
+      billingEnrollmentId: schema.enrollment.billingEnrollmentId,
       currency: schema.enrollment.currency,
       enrollmentNationalId: schema.enrollment.nationalId,
       firstName: schema.contact.firstName,
@@ -223,8 +225,11 @@ async function inscripcionesParaFacturar(organizationId: string, cohortId: strin
       scoped(schema.enrollment.organizationId, organizationId, eq(schema.enrollment.cohortId, cohortId))
     )
     .orderBy(asc(schema.contact.firstName), asc(schema.contact.lastName));
+  // El titular de una venta de empresa es del mismo grupo: su monto está en estas filas.
+  const montoDe = new Map(rows.map((r) => [r.enrollmentId, r.amount] as const));
   return rows.map((r) => ({
     enrollmentId: r.enrollmentId,
+    montoDeLaVenta: montoDeLaVenta(r, r.billingEnrollmentId ? montoDe.get(r.billingEnrollmentId) : undefined),
     nombre: nombre(r.firstName, r.lastName),
     email: r.email,
     nationalId: r.enrollmentNationalId ?? r.contactNationalId,

@@ -183,6 +183,8 @@ const fila = (over: Partial<FilaFacturacion>): FilaFacturacion => ({
   currency: "UYU",
   invoiceNumber: null,
   invoiceRecordedAt: null,
+  fechaFactura: null,
+  emisora: null,
   empresa: null,
   cobro: { cuotas: 0, cuotasPagadas: 0, cuotasVencidas: 0, pagado: 0, saldo: 100000, estado: "sin_plan" },
   venta: null,
@@ -417,9 +419,9 @@ describe("facturacionCsv", () => {
     ]);
     const [encabezado, linea] = csv.split("\r\n");
     expect(encabezado).toBe(
-      "Alumno,Cédula,Celular,Curso,Grupo,Inicio,Grupo confirmado,Vendedor,Monto,Moneda,Factura,Razón social,RUT,Correo de facturación,Condición de pago"
+      "Alumno,Cédula,Celular,Curso,Grupo,Inicio,Grupo confirmado,Vendedor,Monto,Moneda,Factura,Fecha de factura,Empresa emisora,Razón social,RUT,Correo de facturación,Condición de pago"
     );
-    expect(linea).toBe('Ana Pérez,,,Revit,Octubre,2026-10-20,Sí,Valeria,1000.00,UYU,,"ACME, SA",2100,f@acme.uy,Contado');
+    expect(linea).toBe('Ana Pérez,,,Revit,Octubre,2026-10-20,Sí,Valeria,1000.00,UYU,,,,"ACME, SA",2100,f@acme.uy,Contado');
   });
 
   /**

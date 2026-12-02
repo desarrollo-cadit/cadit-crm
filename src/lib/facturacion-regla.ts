@@ -24,14 +24,35 @@ export function estaFacturada(invoiceNumber: string | null): boolean {
 }
 
 /**
- * Inscripción madre, de un contacto activo, sin número. El correo y la
- * pantalla la comparten: si cada lado tuviera la suya, el correo diría
- * "faltan 3" y la pantalla mostraría 2, y nadie sabría cuál creer.
+ * El monto de la VENTA a la que pertenece una inscripción. Una venta propia usa
+ * su monto; una inscripción CUBIERTA por la venta de una empresa no tiene monto
+ * propio y sigue al del titular (`montoDelTitular`). Un titular que no se
+ * encuentra queda como `null` ("sin pactar"): no se descarta.
+ */
+export function montoDeLaVenta(
+  f: { amount: number | null; billingEnrollmentId: string | null },
+  montoDelTitular: number | null | undefined
+): number | null {
+  return f.billingEnrollmentId ? (montoDelTitular ?? null) : f.amount;
+}
+
+/**
+ * Inscripción madre, de un contacto activo, sin número y con algo que facturar.
+ * El correo, la pantalla y la bandeja de Tareas de Hoy la comparten: si cada
+ * lado tuviera la suya, el correo diría "faltan 3" y la pantalla mostraría 2,
+ * y nadie sabría cuál creer.
+ *
+ * Una venta de monto 0 no se factura nunca, así que no es pendiente. Un monto
+ * `null` (todavía sin pactar) o ausente SÍ lo es, como siempre. Si ya tiene un
+ * número cargado deja de ser pendiente igual y se muestra como facturada: lo
+ * ya registrado no se esconde.
  */
 export function pendienteDeFacturar(f: {
   deBaja: boolean;
   esHija: boolean;
   invoiceNumber: string | null;
+  /** El monto de la venta (`montoDeLaVenta`); `0` = nada que facturar. */
+  montoDeLaVenta?: number | null;
 }): boolean {
-  return !f.deBaja && !f.esHija && !estaFacturada(f.invoiceNumber);
+  return !f.deBaja && !f.esHija && !estaFacturada(f.invoiceNumber) && f.montoDeLaVenta !== 0;
 }

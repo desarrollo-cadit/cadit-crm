@@ -3,6 +3,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { Capability } from "@/lib/capabilities";
 import type { RelojDeAsistencia } from "@/lib/attendance-percentage";
+import { montoDeLaVenta } from "@/lib/facturacion-regla";
 import {
   DIAS_DE_ASISTENCIA,
   DIAS_DE_LEADS,
@@ -305,6 +306,9 @@ async function ventasSinFactura(organizationId: string, now: Date) {
       parentEnrollmentId: schema.enrollment.parentEnrollmentId,
       archivedAt: schema.contact.archivedAt,
       invoiceNumber: schema.enrollment.invoiceNumber,
+      amount: schema.enrollment.amount,
+      billingEnrollmentId: schema.enrollment.billingEnrollmentId,
+      enrollmentId: schema.enrollment.id,
       startDate: schema.cohort.startDate,
     })
     .from(schema.enrollment)
@@ -320,10 +324,13 @@ async function ventasSinFactura(organizationId: string, now: Date) {
         lte(schema.cohort.startDate, new Date(now.getTime() + (VENTANA_DE_FACTURACION.antes + 1) * DIA_MS))
       )
     );
+  // El titular de una venta de empresa es del mismo grupo (y madre): su monto está en estas filas.
+  const montoDe = new Map(rows.map((r) => [r.enrollmentId, r.amount] as const));
   return rows.flatMap((r) =>
     r.cohortId
       ? [
           {
+            montoDeLaVenta: montoDeLaVenta(r, r.billingEnrollmentId ? montoDe.get(r.billingEnrollmentId) : undefined),
             cohortId: r.cohortId,
             cohortName: r.cohortName,
             courseName: r.courseName,

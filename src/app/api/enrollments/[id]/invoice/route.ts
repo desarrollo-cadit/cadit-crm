@@ -15,6 +15,10 @@ type Params = { params: Promise<{ id: string }> };
 const bodySchema = z
   .object({
     invoiceNumber: z.string().max(MAX_NUMERO, `El número de factura admite hasta ${MAX_NUMERO} caracteres`).nullable(),
+    /** La empresa PROPIA que emitió la factura; obligatoria con un número (422 `emisora_requerida`). */
+    issuingCompanyId: z.string().min(1).nullable().optional(),
+    /** El día real en que se emitió la factura; obligatorio con un número (422 `fecha_factura_requerida`). */
+    invoiceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha de la factura tiene que ser AAAA-MM-DD").nullable().optional(),
   })
   .strict();
 
@@ -24,7 +28,8 @@ const bodySchema = z
  * `facturacion.editar` y NO `inscripciones.editar`: esa también cambia montos,
  * moneda y cuotas, y Administración transcribe, no cobra (026). Esta ruta no
  * llama a la edición comercial; escribe el número y quién lo anotó, y nada
- * más. Un número repetido en otra persona se guarda igual y vuelve como
+ * más. Con un número, la empresa emisora es obligatoria (422 `emisora_requerida`).
+ * Un número repetido en otra persona se guarda igual y vuelve como
  * `aviso` (ver `avisoDeFacturaRepetida`).
  */
 export const PATCH = requireCapability(
@@ -34,7 +39,14 @@ export const PATCH = requireCapability(
     const body = await parseBody(req, bodySchema);
     if (!body.ok) return body.response;
 
-    const r = await registrarFactura(session.organizationId, id, body.data.invoiceNumber, session.userId);
+    const r = await registrarFactura(
+      session.organizationId,
+      id,
+      body.data.invoiceNumber,
+      session.userId,
+      body.data.issuingCompanyId,
+      body.data.invoiceDate
+    );
     if (!r.ok) return apiError(r.status, r.code, r.message);
     return Response.json({ factura: r.factura, aviso: r.aviso });
   }

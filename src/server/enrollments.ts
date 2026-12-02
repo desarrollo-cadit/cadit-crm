@@ -31,6 +31,8 @@ import {
 } from "@/server/program-modules";
 import { inscribirEnModulos, olvidarExclusion } from "@/server/module-enrollment";
 import { completarEmpresaDelContacto } from "@/server/contact-company";
+import { resolverDocumentoDeFactura } from "@/server/facturacion";
+import { normalizarNumero } from "@/lib/facturacion-regla";
 import { resumirLicencias } from "@/lib/license-rules";
 import {
   listarProgramasDelGrupo,
@@ -67,6 +69,10 @@ export type CreateEnrollmentInput = {
   installments?: number | null;
   paymentNotes?: string | null;
   invoiceNumber?: string | null;
+  /** La empresa PROPIA que emitió la factura: obligatoria si hay `invoiceNumber`. */
+  issuingCompanyId?: string | null;
+  /** El día en que se emitió la factura (`AAAA-MM-DD`): obligatorio si hay `invoiceNumber`. */
+  invoiceDate?: string | null;
   receiptNumber?: string | null;
   sellerId?: string | null;
   companyId?: string | null;
@@ -91,9 +97,16 @@ export type CreateEnrollmentInput = {
   parentEnrollmentId?: string | null;
 };
 
+type CodigoDeEmisora =
+  | "emisora_requerida"
+  | "emisora_invalida"
+  | "emisora_archivada"
+  | "fecha_factura_requerida"
+  | "fecha_factura_invalida";
+
 export type CreateEnrollmentResult =
   | { ok: true; enrollment: EnrollmentCommercialDto }
-  | { ok: false; status: 422; code: "invalid_body" | "seller_required"; message: string }
+  | { ok: false; status: 422; code: "invalid_body" | "seller_required" | CodigoDeEmisora; message: string }
   /** 2026-10-21 — Teléfono o correo de otro contacto: se nombra para poder usarlo. */
   | { ok: false; status: 409; code: "duplicate"; message: string; duplicado: ContactoDuplicado };
 
@@ -189,6 +202,17 @@ export async function createEnrollment(
       return { ok: false, status: 422, code: "invalid_body", message: sellerError };
     }
   }
+
+  // Con número de factura, la empresa emisora es obligatoria (y tiene que estar activa).
+  const emisora = await resolverDocumentoDeFactura(organizationId, {
+    numeroNuevo: normalizarNumero(input.invoiceNumber ?? null),
+    numeroActual: null,
+    emisoraActual: null,
+    emisoraPedida: input.issuingCompanyId,
+    fechaActual: null,
+    fechaPedida: input.invoiceDate,
+  });
+  if (!emisora.ok) return emisora;
 
   if (input.companyId) {
     const companyRows = await db
@@ -302,6 +326,8 @@ export async function createEnrollment(
       paymentNotes: input.paymentNotes ?? null,
       nationalId: nationalIdForRecord,
       invoiceNumber: input.invoiceNumber ?? null,
+      issuingCompanyId: emisora.emisoraId,
+      invoiceDate: emisora.fecha,
       receiptNumber: input.receiptNumber ?? null,
       sellerId: input.sellerId ?? null,
       companyId: input.companyId ?? null,
@@ -350,6 +376,10 @@ export type EnrollmentCommercialDto = {
   paymentNotes: string | null;
   nationalId: string | null;
   invoiceNumber: string | null;
+  /** La empresa PROPIA que emitió la factura; `null` = «Sin asignar». */
+  issuingCompanyId: string | null;
+  /** El día en que se emitió la factura; `null` = «Sin fecha». */
+  invoiceDate: string | null;
   receiptNumber: string | null;
   sellerId: string | null;
   companyId: string | null;
@@ -480,6 +510,10 @@ export type RosterEntryDto = {
   paymentNotes?: string | null;
   nationalId?: string | null;
   invoiceNumber?: string | null;
+  /** La empresa PROPIA que emitió la factura (`null` = «Sin asignar»). Solo con `cobranza.ver`. */
+  issuingCompanyId?: string | null;
+  /** El día en que se emitió la factura (`null` = «Sin fecha»). Solo con `cobranza.ver`. */
+  invoiceDate?: string | null;
   receiptNumber?: string | null;
   /**
    * 2026-11-06 — Venta de empresa: la inscripción titular que lleva el total, las
@@ -515,6 +549,8 @@ export type ParentSaleDto = {
   paymentNotes: string | null;
   nationalId: string | null;
   invoiceNumber: string | null;
+  issuingCompanyId: string | null;
+  invoiceDate: string | null;
   receiptNumber: string | null;
   sellerId: string | null;
   seller: { id: string; name: string; archived: boolean } | null;
@@ -534,6 +570,8 @@ export type ParentSaleSource = Pick<
   | "paymentNotes"
   | "nationalId"
   | "invoiceNumber"
+  | "issuingCompanyId"
+  | "invoiceDate"
   | "receiptNumber"
   | "sellerId"
   | "companyId"
@@ -627,6 +665,8 @@ export function buildRosterEntry(
     paymentNotes: enrollment.paymentNotes,
     nationalId: enrollment.nationalId,
     invoiceNumber: enrollment.invoiceNumber,
+    issuingCompanyId: enrollment.issuingCompanyId,
+    invoiceDate: enrollment.invoiceDate,
     receiptNumber: enrollment.receiptNumber,
     billingEnrollmentId: enrollment.billingEnrollmentId,
     sellerId: enrollment.sellerId,
@@ -651,6 +691,8 @@ function ventaDeLaMadre(v: ParentSaleSource): ParentSaleDto {
     paymentNotes: v.paymentNotes,
     nationalId: v.nationalId,
     invoiceNumber: v.invoiceNumber,
+    issuingCompanyId: v.issuingCompanyId,
+    invoiceDate: v.invoiceDate,
     receiptNumber: v.receiptNumber,
     sellerId: v.sellerId,
     seller: v.seller
@@ -732,6 +774,8 @@ export async function getCohortRoster(
         paymentNotes: inscripcionMadre.paymentNotes,
         nationalId: inscripcionMadre.nationalId,
         invoiceNumber: inscripcionMadre.invoiceNumber,
+        issuingCompanyId: inscripcionMadre.issuingCompanyId,
+        invoiceDate: inscripcionMadre.invoiceDate,
         receiptNumber: inscripcionMadre.receiptNumber,
         sellerId: inscripcionMadre.sellerId,
         companyId: inscripcionMadre.companyId,
@@ -1213,6 +1257,8 @@ export function serializeEnrollmentCommercial(
     paymentNotes: e.paymentNotes,
     nationalId: e.nationalId,
     invoiceNumber: e.invoiceNumber,
+    issuingCompanyId: e.issuingCompanyId,
+    invoiceDate: e.invoiceDate,
     receiptNumber: e.receiptNumber,
     sellerId: e.sellerId,
     companyId: e.companyId,
@@ -1227,6 +1273,8 @@ export type UpdateEnrollmentCommercialInput = Partial<{
   paymentNotes: string | null;
   nationalId: string | null;
   invoiceNumber: string | null;
+  issuingCompanyId: string | null;
+  invoiceDate: string | null;
   receiptNumber: string | null;
   sellerId: string | null;
   companyId: string | null;
@@ -1235,7 +1283,7 @@ export type UpdateEnrollmentCommercialInput = Partial<{
 export type UpdateEnrollmentCommercialResult =
   | { ok: true; enrollment: EnrollmentCommercialDto }
   | { ok: false; status: 404; code: "not_found"; message: string }
-  | { ok: false; status: 422; code: "invalid_body" | "seller_required"; message: string };
+  | { ok: false; status: 422; code: "invalid_body" | "seller_required" | CodigoDeEmisora; message: string };
 
 /**
  * 005 iteración 2 — edita los datos comerciales de una inscripción YA
@@ -1357,15 +1405,49 @@ export async function updateEnrollmentCommercial(
   if (input.installments !== undefined) set.installments = input.installments;
   if (input.paymentNotes !== undefined) set.paymentNotes = input.paymentNotes;
   if (input.nationalId !== undefined) set.nationalId = input.nationalId;
-  if (input.invoiceNumber !== undefined) {
-    set.invoiceNumber = input.invoiceNumber;
+  if (
+    input.invoiceNumber !== undefined ||
+    input.issuingCompanyId !== undefined ||
+    input.invoiceDate !== undefined
+  ) {
+    const [factura] = await db
+      .select({
+        invoiceNumber: schema.enrollment.invoiceNumber,
+        issuingCompanyId: schema.enrollment.issuingCompanyId,
+        invoiceDate: schema.enrollment.invoiceDate,
+      })
+      .from(schema.enrollment)
+      .where(
+        scoped(schema.enrollment.organizationId, organizationId, eq(schema.enrollment.id, enrollmentId))
+      )
+      .limit(1);
+    if (!factura) {
+      return { ok: false, status: 404, code: "not_found", message: "Inscripción no encontrada" };
+    }
+    // Con número, la empresa emisora es obligatoria: la misma regla que la ruta de
+    // Facturación (`resolverDocumentoDeFactura`). Una factura vieja sin emisora que
+    // se guarda igual que estaba no se rechaza.
+    const emisora = await resolverDocumentoDeFactura(organizationId, {
+      numeroNuevo: normalizarNumero(
+        input.invoiceNumber !== undefined ? input.invoiceNumber : factura.invoiceNumber
+      ),
+      numeroActual: normalizarNumero(factura.invoiceNumber),
+      emisoraActual: factura.issuingCompanyId,
+      emisoraPedida: input.issuingCompanyId,
+      fechaActual: factura.invoiceDate,
+      fechaPedida: input.invoiceDate,
+    });
+    if (!emisora.ok) return emisora;
+    if (input.invoiceNumber !== undefined) set.invoiceNumber = input.invoiceNumber;
+    set.issuingCompanyId = emisora.emisoraId;
+    set.invoiceDate = emisora.fecha;
     /**
-     * 042 — El autor del número se estampa SOLO si el número cambia: el
-     * formulario comercial manda todos los campos en cada guardado, y
-     * reestamparlo diría que alguien corrigió una factura que no tocó. El
+     * 042 — El autor del documento se estampa SOLO si cambia el número, la
+     * emisora o la fecha de factura: el formulario comercial manda todos los campos en cada guardado,
+     * y reestamparlo diría que alguien corrigió una factura que no tocó. El
      * `case` lee la fila VIEJA (así evalúa Postgres el SET).
      */
-    const cambia = sql`${schema.enrollment.invoiceNumber} is distinct from ${input.invoiceNumber}`;
+    const cambia = sql`(${schema.enrollment.invoiceNumber} is distinct from ${input.invoiceNumber !== undefined ? input.invoiceNumber : factura.invoiceNumber} or ${schema.enrollment.issuingCompanyId} is distinct from ${emisora.emisoraId} or ${schema.enrollment.invoiceDate} is distinct from ${emisora.fecha}::date)`;
     set.invoiceRecordedAt = sql`case when ${cambia} then ${new Date().toISOString()}::timestamp else ${schema.enrollment.invoiceRecordedAt} end`;
     set.invoiceRecordedBy = sql`case when ${cambia} then ${actorId ?? null} else ${schema.enrollment.invoiceRecordedBy} end`;
   }

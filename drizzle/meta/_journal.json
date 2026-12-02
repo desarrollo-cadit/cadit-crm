@@ -715,6 +715,20 @@
       "when": 1794494089290,
       "tag": "0101_contact_reminder",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796214552748,
+      "tag": "0102_issuing_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796218971456,
+      "tag": "0103_invoice_date",
+      "breakpoints": true
     }
   ]
 }

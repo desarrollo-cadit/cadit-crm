@@ -399,7 +399,7 @@ export function tareasDeConfirmacion(
 /** Desde cuántos días ANTES del inicio (el aviso de T-7) y hasta cuántos DESPUÉS. */
 export const VENTANA_DE_FACTURACION = { antes: 7, despues: 30 } as const;
 
-/** Una venta, sin montos: la bandeja no los necesita y no los lleva. */
+/** Una venta: la bandeja no muestra montos (solo el de 0 la saca de la lista). */
 export type VentaParaFacturar = {
   cohortId: string;
   cohortName: string | null;
@@ -408,6 +408,8 @@ export type VentaParaFacturar = {
   parentEnrollmentId: string | null;
   deBaja: boolean;
   invoiceNumber: string | null;
+  /** El monto de la venta (`montoDeLaVenta`), solo para decidir si hay algo que facturar: no viaja a la bandeja. */
+  montoDeLaVenta?: number | null;
   startDate: Date;
 };
 

@@ -356,6 +356,13 @@ export const SETTINGS_TABS = [
    * es una forma de entrar. Al final: no cambia a dónde entra nadie.
    */
   { href: "/settings/mcp", label: "Conexión con Claude", capability: "accesos.gestionar" },
+  /**
+   * Nuestras empresas: las razones sociales PROPIAS que emiten facturas (otra
+   * cosa que las empresas clientas de `/empresas`). `configuracion.editar`,
+   * como lo que se decide una vez para la academia. Al final: no cambia a
+   * dónde entra nadie.
+   */
+  { href: "/settings/empresas-emisoras", label: "Nuestras empresas", capability: "configuracion.editar" },
 ] as const;
 
 /**

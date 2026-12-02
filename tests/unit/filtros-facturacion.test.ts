@@ -23,6 +23,8 @@ const fila = (over: Partial<FilaFacturacion>): FilaFacturacion => ({
   currency: "UYU",
   invoiceNumber: null,
   invoiceRecordedAt: null,
+  fechaFactura: null,
+  emisora: null,
   empresa: null,
   cobro: { cuotas: 0, cuotasPagadas: 0, cuotasVencidas: 0, pagado: 0, saldo: 100000, estado: "sin_plan" },
   venta: null,

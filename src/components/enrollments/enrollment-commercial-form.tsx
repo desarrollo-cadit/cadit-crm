@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SellerField } from "@/components/enrollments/seller-field";
+import { IssuingCompanyField } from "@/components/enrollments/issuing-company-field";
 import type { SellerOption } from "@/lib/vendedores";
 import { notify } from "@/lib/notify";
 import { Modal, useDirty } from "@/components/ui/modal";
@@ -50,6 +51,10 @@ export function EnrollmentCommercialForm({
   const [paymentNotes, setPaymentNotes] = useState(entry.paymentNotes ?? "");
   const [nationalId, setNationalId] = useState(entry.nationalId ?? "");
   const [invoiceNumber, setInvoiceNumber] = useState(entry.invoiceNumber ?? "");
+  /** La empresa que emitió la factura; vacía en una factura anterior a la lista («Sin asignar»). */
+  const [issuingCompanyId, setIssuingCompanyId] = useState(entry.issuingCompanyId ?? "");
+  /** El día real en que se emitió la factura; vacío en una factura anterior a la columna («Sin fecha»). */
+  const [invoiceDate, setInvoiceDate] = useState(entry.invoiceDate ?? "");
   const [receiptNumber, setReceiptNumber] = useState(entry.receiptNumber ?? "");
   const [sellerId, setSellerId] = useState(entry.sellerId ?? "");
   const [companyId, setCompanyId] = useState(entry.companyId ?? "");
@@ -67,6 +72,8 @@ export function EnrollmentCommercialForm({
     paymentNotes,
     nationalId,
     invoiceNumber,
+    issuingCompanyId,
+    invoiceDate,
     receiptNumber,
     sellerId,
     companyId,
@@ -83,6 +90,10 @@ export function EnrollmentCommercialForm({
         paymentNotes: paymentNotes.trim() || null,
         nationalId: nationalId.trim() || null,
         invoiceNumber: invoiceNumber.trim() || null,
+        // Vacía = no se toca (una factura vieja sin emisora se guarda como estaba); el
+        // servidor exige elegirla al anotar o cambiar un número. Sin número se borra sola.
+        issuingCompanyId: invoiceNumber.trim() && issuingCompanyId ? issuingCompanyId : undefined,
+        invoiceDate: invoiceNumber.trim() && invoiceDate ? invoiceDate : undefined,
         receiptNumber: receiptNumber.trim() || null,
         sellerId: sellerId || null,
         companyId: companyId || null,
@@ -156,6 +167,20 @@ export function EnrollmentCommercialForm({
                 onChange={(e) => setInvoiceNumber(e.target.value)}
               />
             </div>
+            {invoiceNumber.trim() && (
+              <IssuingCompanyField
+                id="ec-invoice-issuer"
+                value={issuingCompanyId}
+                onChange={setIssuingCompanyId}
+                actualId={entry.issuingCompanyId ?? null}
+              />
+            )}
+            {invoiceNumber.trim() && (
+              <div className="space-y-1.5">
+                <Label htmlFor="ec-invoice-date">Fecha de la factura *</Label>
+                <Input id="ec-invoice-date" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

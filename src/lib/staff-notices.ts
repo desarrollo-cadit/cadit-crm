@@ -428,6 +428,12 @@ export type InscripcionParaFacturar = {
   nationalId: string | null;
   invoiceNumber: string | null;
   amount: number | null;
+  /**
+   * El monto de la VENTA (`montoDeLaVenta`): el propio, o el del titular si la
+   * inscripción está cubierta por la venta de una empresa. Con 0 no hay nada
+   * que facturar y no se avisa.
+   */
+  montoDeLaVenta?: number | null;
   currency: string;
   empresa: { razonSocial: string; rut: string | null } | null;
   /** El contacto está dado de baja (`contact.archived_at`). */

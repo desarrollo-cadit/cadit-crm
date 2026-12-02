@@ -720,7 +720,7 @@ describe("consulta general: completa, nunca pisa", () => {
   it("cubre TODAS las columnas propias de la inscripción", () => {
     const schemaSrc = readFileSync(path.join(process.cwd(), "src/lib/db/schema.ts"), "utf8");
     const bloque = schemaSrc.split("export const enrollment = pgTable(")[1]!.split("\n  (t) =>")[0]!;
-    const columnas = [...bloque.matchAll(/^    (\w+): (?:text|timestamp|integer|bigint|boolean|numeric|jsonb)\(/gm)].map((m) => m[1]!);
+    const columnas = [...bloque.matchAll(/^    (\w+): (?:text|timestamp|date|integer|bigint|boolean|numeric|jsonb)\(/gm)].map((m) => m[1]!);
     // Las que no son datos de la consulta: identidad, dueño, grupo, orden en el tablero y marcas de tiempo.
     // `billingEnrollmentId` (venta de empresa) es un vínculo entre inscripciones de un grupo, como `parentEnrollmentId`: una consulta general no tiene grupo.
     const fuera = ["id", "organizationId", "contactId", "cohortId", "parentEnrollmentId", "billingEnrollmentId", "position", "createdAt", "updatedAt"];
