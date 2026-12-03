@@ -123,10 +123,21 @@ function destinoDe(c: BulkCandidate) {
   });
 }
 
+/**
+ * `resend` (2026-12-03): "reenviar a todo el grupo". SOLO existe para la
+ * bienvenida: quien ya la recibió vuelve a entrar en `toSend` (el correo se
+ * manda con `force`, que renueva su marca). Sin correo y bajas siguen igual.
+ * Los términos documentan un préstamo y el acceso al portal genera una
+ * contraseña nueva: ninguno de los dos se reenvía en bloque.
+ */
+export type PartitionOptions = { resend?: boolean };
+
 export function partitionRecipients(
   kind: BulkSendKind,
-  candidates: readonly BulkCandidate[]
+  candidates: readonly BulkCandidate[],
+  opts: PartitionOptions = {}
 ): BulkPartition {
+  const reenviar = kind === "welcome" && opts.resend === true;
   const p: BulkPartition = {
     toSend: [],
     alreadySent: [],
@@ -148,7 +159,7 @@ export function partitionRecipients(
       continue;
     }
     const marca = kind === "terms" ? c.termsEmailSentAt : c.welcomeEmailSentAt;
-    if (marca) p.alreadySent.push(c.enrollmentId);
+    if (marca && !reenviar) p.alreadySent.push(c.enrollmentId);
     // 2026-10-23 — Los términos van a quien tiene licencia prestada, al
     // correo de la licencia: el del alumno no decide nada acá.
     else if (kind === "terms") {
@@ -400,6 +411,11 @@ export function runStatus(run: { id: string; finishedAt: Date | null }): BulkRun
 
 export type BulkCounts = {
   toSend: number;
+  /**
+   * 2026-12-03 — Solo bienvenida: a cuántos llegaría un "reenviar a todo el
+   * grupo" (todos los alumnos con correo, hayan recibido el correo o no).
+   */
+  toResend: number;
   alreadySent: number;
   hasAccess: number;
   withoutEmail: number;
@@ -500,6 +516,8 @@ export async function bulkSendOverview(
       kind,
       counts: {
         toSend: p.toSend.length,
+        toResend:
+          kind === "welcome" ? partitionRecipients(kind, candidates, { resend: true }).toSend.length : 0,
         alreadySent: p.alreadySent.length,
         hasAccess: p.hasAccess.length,
         withoutEmail: p.withoutEmail.length,
@@ -524,8 +542,10 @@ export async function startBulkSend(
   organizationId: string,
   cohortId: string,
   kind: BulkSendKind,
-  startedBy: string
+  startedBy: string,
+  opts: PartitionOptions = {}
 ): Promise<Result<{ runId: string }>> {
+  const reenviar = kind === "welcome" && opts.resend === true;
   if (!tryAcquireRunLock(organizationId, cohortId, kind)) {
     return {
       ok: false,
@@ -542,9 +562,16 @@ export async function startBulkSend(
       return { ok: false, status: 404, code: "not_found", message: "Grupo no encontrado" };
     }
     const candidates = candidatesFromRoster(roster.enrollments);
-    const p = partitionRecipients(kind, candidates);
+    const p = partitionRecipients(kind, candidates, { resend: reenviar });
     if (p.toSend.length === 0) {
-      return { ok: false, status: 422, code: "nothing_to_send", message: NADA_PARA_ENVIAR[kind] };
+      return {
+        ok: false,
+        status: 422,
+        code: "nothing_to_send",
+        message: reenviar
+          ? "Ningún alumno del grupo tiene correo cargado: no hay a quién reenviarle la bienvenida."
+          : NADA_PARA_ENVIAR[kind],
+      };
     }
 
     const db = getDb();
@@ -569,7 +596,7 @@ export async function startBulkSend(
 
     estado().runByLock.set(claveDeCandado(organizationId, cohortId, kind), runId);
     onAfterCommit(() => {
-      void processRun(organizationId, cohortId, runId, kind, startedBy);
+      void processRun(organizationId, cohortId, runId, kind, startedBy, reenviar);
     });
     agendada = true;
     return { ok: true, data: { runId } };
@@ -591,7 +618,8 @@ async function processRun(
   cohortId: string,
   runId: string,
   kind: BulkSendKind,
-  startedBy: string
+  startedBy: string,
+  reenviar = false
 ): Promise<void> {
   markRunActive(runId);
   const actor = `bulk:${startedBy}`;
@@ -606,7 +634,12 @@ async function processRun(
             ? outcomeOfAccess(
                 await grantPortalAccess(organizationId, enrollmentId, { sentBy: startedBy })
               )
-            : outcomeOfEmail(await sendEnrollmentEmail(organizationId, enrollmentId, kind))
+            : outcomeOfEmail(
+                // `force` renueva la marca: así queda el día y la hora del reenvío.
+                reenviar
+                  ? await sendEnrollmentEmail(organizationId, enrollmentId, kind, { force: true })
+                  : await sendEnrollmentEmail(organizationId, enrollmentId, kind)
+              )
         ),
       record: (recipientId, o) => enAlcance(() => recordOutcome(organizationId, recipientId, o)),
       pause: () => sleep(pausaMs),

@@ -111,6 +111,23 @@ describe("POST /api/cohorts/:id/emails/bulk", () => {
     expect(startBulkSend).toHaveBeenCalledWith("org_1", "coh_1", "welcome", "usr_1");
   });
 
+  it("welcome con resend → arranca la corrida pidiendo reenviar a todos", async () => {
+    mockSession({ capabilities: ["inscripciones.seguimiento"] });
+    startBulkSend.mockResolvedValue({ ok: true, data: { runId: "bsr_3" } });
+    const { POST } = await import("@/app/api/cohorts/[id]/emails/bulk/route");
+    const res = await POST(post({ kind: "welcome", resend: true }), ctx);
+    expect(res.status).toBe(202);
+    expect(startBulkSend).toHaveBeenCalledWith("org_1", "coh_1", "welcome", "usr_1", { resend: true });
+  });
+
+  it("resend solo vale para la bienvenida → 422 con los términos", async () => {
+    mockSession({ capabilities: ["inscripciones.seguimiento"] });
+    const { POST } = await import("@/app/api/cohorts/[id]/emails/bulk/route");
+    const res = await POST(post({ kind: "terms", resend: true }), ctx);
+    expect(res.status).toBe(422);
+    expect(startBulkSend).not.toHaveBeenCalled();
+  });
+
   it("una corrida en curso → 409 con el motivo", async () => {
     mockSession({ capabilities: ["inscripciones.seguimiento"] });
     startBulkSend.mockResolvedValue({

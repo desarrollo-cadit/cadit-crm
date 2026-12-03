@@ -109,6 +109,45 @@ describe("partitionRecipients — quién lo recibe y quién no", () => {
     expect(p.alreadySent).toEqual(["enr_2"]);
   });
 
+  describe("reenviar la bienvenida a todo el grupo (resend)", () => {
+    it("incluye a quien ya la recibió; sin correo y bajas siguen igual", async () => {
+      const { partitionRecipients } = await import("@/server/bulk-sends");
+      const p = partitionRecipients(
+        "welcome",
+        [
+          alumno("enr_1"),
+          alumno("enr_2", { welcomeEmailSentAt: AYER }),
+          alumno("enr_3", { welcomeEmailSentAt: AYER, hasEmail: false }),
+          alumno("enr_4", { welcomeEmailSentAt: AYER, withdrawn: true }),
+        ],
+        { resend: true }
+      );
+      expect(p.toSend).toEqual(["enr_1", "enr_2"]);
+      expect(p.alreadySent).toEqual([]);
+      expect(p.withoutEmail).toEqual(["enr_3"]);
+      expect(p.withdrawn).toEqual(["enr_4"]);
+    });
+
+    it("sin resend sigue saltando a quien ya la recibió", async () => {
+      const { partitionRecipients } = await import("@/server/bulk-sends");
+      const p = partitionRecipients("welcome", [alumno("enr_1", { welcomeEmailSentAt: AYER })]);
+      expect(p.toSend).toEqual([]);
+      expect(p.alreadySent).toEqual(["enr_1"]);
+    });
+
+    it("solo existe para la bienvenida: términos y acceso al portal lo ignoran", async () => {
+      const { partitionRecipients } = await import("@/server/bulk-sends");
+      const terms = [alumno("enr_1", { termsEmailSentAt: AYER })];
+      expect(partitionRecipients("terms", terms, { resend: true })).toEqual(
+        partitionRecipients("terms", terms)
+      );
+      const acceso = [alumno("enr_1", { portalLink: { suspended: false } })];
+      expect(partitionRecipients("portal_access", acceso, { resend: true })).toEqual(
+        partitionRecipients("portal_access", acceso)
+      );
+    });
+  });
+
   /**
    * El corazón de la salvaguarda: quien ya tiene vínculo de portal —activo o
    * suspendido, con marca de correo o sin ella (los vínculos anteriores a la

@@ -87,6 +87,8 @@ export function BulkSendsPanel({
 }) {
   const [kinds, setKinds] = useState<BulkKindOverview[] | null>(null);
   const [confirmar, setConfirmar] = useState<BulkKindOverview | null>(null);
+  /** 2026-12-03 — "Reenviar a todo el grupo": la bienvenida otra vez, también a quienes ya la recibieron. */
+  const [confirmarReenvio, setConfirmarReenvio] = useState<BulkKindOverview | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [corrida, setCorrida] = useState<BulkRunDto | null>(null);
   const [detalleAbierto, setDetalleAbierto] = useState(false);
@@ -129,15 +131,18 @@ export function BulkSendsPanel({
     return () => clearTimeout(t);
   }, [corrida, cohortId, cargar, onProgress]);
 
-  async function enviar(k: BulkKindOverview) {
+  async function enviar(k: BulkKindOverview, reenviar = false) {
     setEnviando(true);
     const res = await fetch(`/api/cohorts/${cohortId}/${RUTA[k.kind]}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(k.kind === "portal_access" ? {} : { kind: k.kind }),
+      body: JSON.stringify(
+        k.kind === "portal_access" ? {} : reenviar ? { kind: k.kind, resend: true } : { kind: k.kind }
+      ),
     }).catch(() => null);
     setEnviando(false);
     setConfirmar(null);
+    setConfirmarReenvio(null);
     if (!res || res.status !== 202) {
       const body = (await res?.json().catch(() => null)) as { error?: { message?: string } } | null;
       notify.error(body?.error?.message ?? "No se pudo iniciar el envío.");
@@ -195,6 +200,21 @@ export function BulkSendsPanel({
               </Button>
             );
           })}
+          {kinds
+            .filter((k) => k.kind === "welcome" && !k.blockedReason && k.counts.toResend > 0)
+            .map((k) => (
+              <Button
+                key={`${k.kind}-reenviar`}
+                variant="ghost"
+                size="sm"
+                disabled={corrida?.status === "en_curso"}
+                onClick={() => setConfirmarReenvio(k)}
+              >
+                <Send className="h-4 w-4" />
+                Reenviar a todo el grupo
+                <span className="text-muted-foreground">({k.counts.toResend})</span>
+              </Button>
+            ))}
         </div>
       </div>
 
@@ -206,26 +226,37 @@ export function BulkSendsPanel({
           </p>
         ))}
 
+      {/* 2026-12-03 — El registro del último envío al grupo: día, hora y cuántos salieron. */}
       {!corrida &&
         kinds
-          .filter((k) => k.latestRun && k.latestRun.totals.failed > 0)
-          .map((k) => (
-            <p key={k.kind} className="mt-2 text-xs text-muted-foreground">
-              El último envío de {ETIQUETA[k.kind].boton.toLowerCase()} (
-              {formatSentAt(k.latestRun!.startedAt)}) no les llegó a{" "}
-              {alumnos(k.latestRun!.totals.failed)}.{" "}
-              <button
-                type="button"
-                className="underline"
-                onClick={() => {
-                  setCorrida(k.latestRun);
-                  setDetalleAbierto(true);
-                }}
-              >
-                Ver el detalle
-              </button>
-            </p>
-          ))}
+          .filter((k) => k.latestRun && k.latestRun.status !== "en_curso")
+          .map((k) => {
+            const run = k.latestRun!;
+            return (
+              <p key={k.kind} className="mt-2 text-xs text-muted-foreground">
+                {ETIQUETA[k.kind].boton}: último envío el{" "}
+                {formatSentAt(run.finishedAt ?? run.startedAt)}
+                {run.startedByName ? ` (${run.startedByName})` : ""} · {run.totals.sent} enviados
+                {run.status === "interrumpida" && " · se interrumpió antes de terminar"}
+                {run.totals.failed > 0 && ` · no les llegó a ${alumnos(run.totals.failed)}`}
+                {(run.totals.failed > 0 || run.totals.sent > 0) && (
+                  <>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => {
+                        setCorrida(run);
+                        setDetalleAbierto(true);
+                      }}
+                    >
+                      Ver el detalle
+                    </button>
+                  </>
+                )}
+              </p>
+            );
+          })}
 
       {corrida && (
         <ProgresoDeCorrida
@@ -234,6 +265,34 @@ export function BulkSendsPanel({
           onToggle={() => setDetalleAbierto((v) => !v)}
           onCerrar={() => setCorrida(null)}
         />
+      )}
+
+      {confirmarReenvio && (
+        <ConfirmSendDialog
+          title="Reenviar la bienvenida a todo el grupo"
+          confirmLabel={`Reenviar a ${alumnos(confirmarReenvio.counts.toResend)}`}
+          busy={enviando}
+          onClose={() => setConfirmarReenvio(null)}
+          onConfirm={() => void enviar(confirmarReenvio, true)}
+        >
+          <p className="text-foreground">
+            Se volverá a enviar la bienvenida con la invitación al grupo de WhatsApp a{" "}
+            {alumnos(confirmarReenvio.counts.toResend)}.
+          </p>
+          {confirmarReenvio.counts.alreadySent > 0 && (
+            <p>
+              {confirmarReenvio.counts.alreadySent === 1
+                ? "1 alumno ya la recibió y la va a recibir otra vez"
+                : `${confirmarReenvio.counts.alreadySent} alumnos ya la recibieron y la van a recibir otra vez`}
+              . Queda registrado el día y la hora de este nuevo envío.
+            </p>
+          )}
+          <p>
+            Los correos salen de a uno, para no superar el límite del buzón: el envío lleva{" "}
+            {duracionEstimada(confirmarReenvio.counts.toResend)}. Un correo enviado no se puede
+            deshacer.
+          </p>
+        </ConfirmSendDialog>
       )}
 
       {confirmar && (

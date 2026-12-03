@@ -26,11 +26,18 @@ export const GET = requireCapability(
   }
 );
 
-const bodySchema = z.object({
-  kind: z.enum(["terms", "welcome"], {
-    message: "Elegí qué correo enviar: términos de la licencia o bienvenida.",
-  }),
-});
+const bodySchema = z
+  .object({
+    kind: z.enum(["terms", "welcome"], {
+      message: "Elegí qué correo enviar: términos de la licencia o bienvenida.",
+    }),
+    /** Reenviar a TODO el grupo, incluidos quienes ya lo recibieron. Solo la bienvenida. */
+    resend: z.boolean().optional(),
+  })
+  .refine((b) => !b.resend || b.kind === "welcome", {
+    message: "Solo la bienvenida se puede reenviar a todo el grupo.",
+    path: ["resend"],
+  });
 
 /**
  * Arranca la corrida y responde enseguida (202): el envío sigue en segundo
@@ -44,7 +51,9 @@ export const POST = requireCapability(
     const body = await parseBody(req, bodySchema);
     if (!body.ok) return body.response;
 
-    const result = await startBulkSend(session.organizationId, id, body.data.kind, session.userId);
+    const result = body.data.resend
+      ? await startBulkSend(session.organizationId, id, body.data.kind, session.userId, { resend: true })
+      : await startBulkSend(session.organizationId, id, body.data.kind, session.userId);
     if (!result.ok) return apiError(result.status, result.code, result.message);
     return Response.json(result.data, { status: 202 });
   }
