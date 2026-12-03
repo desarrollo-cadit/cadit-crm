@@ -191,6 +191,8 @@ export type CohortDto = {
   syllabusUrl: string | null;
   capacity: number | null;
   whatsappGroupLink: string | null;
+  /** 2026-12-03 — Id de Autodesk del grupo (texto libre, opcional). */
+  autodeskId: string | null;
   /**
    * 025 — El enlace de la reunión RECURRENTE de la cohorte, que es el que ve
    * el alumno. El aula NO lo aporta: es la cuenta de Zoom y su sala es

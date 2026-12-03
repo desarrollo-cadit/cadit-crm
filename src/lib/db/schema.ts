@@ -753,6 +753,8 @@ export const cohort = pgTable(
     // la edición. La cohorte lo sigue exponiendo en su DTO, heredado del curso.
     capacity: integer("capacity"),
     whatsappGroupLink: text("whatsapp_group_link"),
+    /** 2026-12-03 — Id de Autodesk del grupo: texto corto y libre (ver `src/lib/autodesk-id.ts`). */
+    autodeskId: text("autodesk_id"),
     /**
      * 013 (FR-001) — Enlace de reunión por defecto de la cohorte.
      *

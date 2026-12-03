@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { CohortDto, CourseDto, SoftwareDto, TeacherDto } from "@/lib/types";
 import { cn, WEEKDAY_LABELS } from "@/lib/utils";
+import { AUTODESK_ID_MAX } from "@/lib/autodesk-id";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -173,6 +174,8 @@ export function CohortForm({
   const [whatsappGroupLink, setWhatsappGroupLink] = useState(
     initial?.whatsappGroupLink ?? ""
   );
+  /** 2026-12-03 — Id de Autodesk del grupo: texto corto que se pega tal cual. */
+  const [autodeskId, setAutodeskId] = useState(initial?.autodeskId ?? "");
   const [softwareIds, setSoftwareIds] = useState<string[]>(
     initial?.software.map((s) => s.id) ?? []
   );
@@ -389,7 +392,7 @@ export function CohortForm({
     origenDelModulo, nombreDelModulo, incluirModulos, courseId, name, startDate,
     endDate, deliveryDeadline, hasAssessments, issuesCertificate, teacherId, cost, frequency, startTime, endTime, daysOfWeek,
     classroom, virtualRoomId, meetingUrl, capacity, minAttendancePct,
-    whatsappGroupLink, softwareIds, tipo, newTeacherName, base, modulosBase,
+    whatsappGroupLink, autodeskId, softwareIds, tipo, newTeacherName, base, modulosBase,
   });
   // Con las advertencias a la vista el grupo ya quedó guardado.
   const dirty = changed && !warnings;
@@ -529,6 +532,7 @@ export function CohortForm({
       cost,
       capacity: capacity.trim() ? Number(capacity) : null,
       whatsappGroupLink: whatsappGroupLink.trim() || null,
+      autodeskId: autodeskId.trim() || null,
       minAttendancePct: minAttendancePct.trim() ? Number(minAttendancePct) : null,
       // "Basar en un grupo existente": la moneda del costo copiado y lo que el
       // servidor copia además (material, evaluaciones, módulos con sus fechas).
@@ -968,6 +972,17 @@ export function CohortForm({
             <p className="text-xs text-muted-foreground">
               Enlace de invitación al grupo de WhatsApp de este grupo.
             </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="cohort-autodesk-id">Id de Autodesk</Label>
+            <Input
+              id="cohort-autodesk-id"
+              maxLength={AUTODESK_ID_MAX}
+              placeholder="Pegá el id"
+              value={autodeskId}
+              onChange={(e) => setAutodeskId(e.target.value)}
+            />
           </div>
 
           {!esEspecializacion && (

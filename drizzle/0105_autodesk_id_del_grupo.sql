@@ -1,0 +1,1 @@
+ALTER TABLE "cohort" ADD COLUMN "autodesk_id" text;

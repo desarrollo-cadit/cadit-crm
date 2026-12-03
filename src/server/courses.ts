@@ -2,6 +2,7 @@ import { and, asc, count, desc, eq, inArray, isNull, like, ne } from "drizzle-or
 import { z } from "zod";
 import { minorAmount } from "@/lib/money-schema";
 import { httpUrl } from "@/lib/url-schema";
+import { autodeskIdSchema } from "@/lib/autodesk-id";
 import { getDb, schema, type DbOrTx } from "@/lib/db";
 import { CURRENCIES, type Currency } from "@/lib/db/schema";
 import { newId } from "@/lib/db/ids";
@@ -417,6 +418,8 @@ export type CohortInput = {
   classroom?: string | null;
   capacity?: number | null;
   whatsappGroupLink?: string | null;
+  /** 2026-12-03 — Id de Autodesk del grupo (texto corto, opcional). */
+  autodeskId?: string | null;
   /**
    * 025 — El enlace de la reunión RECURRENTE de la cohorte.
    *
@@ -502,6 +505,7 @@ export const cohortInputSchema = {
   classroom: z.string().max(120).nullable().optional(),
   capacity: z.number().int().min(0).nullable().optional(),
   whatsappGroupLink: httpUrl.nullable().optional(),
+  autodeskId: autodeskIdSchema,
   meetingUrl: httpUrl.nullable().optional(),
   virtualRoomId: z.string().min(1).nullable().optional(),
   /**
@@ -777,6 +781,7 @@ export async function createCohort(
     classroom: input.classroom ?? null,
     capacity: input.capacity ?? null,
     whatsappGroupLink: input.whatsappGroupLink ?? null,
+    autodeskId: input.autodeskId ?? null,
     meetingUrl: input.meetingUrl ?? null,
     virtualRoomId: input.virtualRoomId ?? null,
   });
@@ -1057,6 +1062,7 @@ export async function updateCohort(
       ...(input.whatsappGroupLink !== undefined
         ? { whatsappGroupLink: input.whatsappGroupLink }
         : {}),
+      ...(input.autodeskId !== undefined ? { autodeskId: input.autodeskId } : {}),
       ...(input.meetingUrl !== undefined ? { meetingUrl: input.meetingUrl } : {}),
       ...(input.virtualRoomId !== undefined ? { virtualRoomId: input.virtualRoomId } : {}),
       updatedAt: new Date(),
@@ -1301,6 +1307,7 @@ function serializeCohort(
     syllabusUrl: course.syllabusUrl,
     capacity: cohort.capacity,
     whatsappGroupLink: cohort.whatsappGroupLink,
+    autodeskId: cohort.autodeskId,
     meetingUrl: cohort.meetingUrl,
     /**
      * 023 — Del AULA viaja el ID y no la URL: esta es la superficie del
