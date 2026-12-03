@@ -14,6 +14,7 @@ import {
   Megaphone,
   Presentation,
   Library,
+  HandCoins,
   Receipt,
   Settings,
   Users,
@@ -177,6 +178,12 @@ export const NAV_GROUPS = [
        * el número desde la fila pide además `facturacion.editar`.
        */
       { href: "/facturacion", label: "Facturación", icon: Receipt, capability: "cobranza.ver" },
+      /**
+       * 2026-12-03 — Cobros: quién pagó de verdad (facturar es el documento, cobrar
+       * es que la plata entró). `cobranza.ver`: es el mismo dato que Facturación y
+       * Finanzas; registrar el cobro pide además `cobranza.registrar`.
+       */
+      { href: "/cobros", label: "Cobros", icon: HandCoins, capability: "cobranza.ver" },
     ],
   },
   // {
