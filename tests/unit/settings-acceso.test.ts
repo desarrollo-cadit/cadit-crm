@@ -151,3 +151,14 @@ describe("046 — Importar historial en Configuración", () => {
     expect(primerDestinoDeSettings(["contactos.ver", "contactos.editar"])).toBeNull();
   });
 });
+
+/** 2026-12-03 — «Nuestras empresas» con su propia capacidad, no con `configuracion.editar`. */
+describe("2026-12-03 — Nuestras empresas en Configuración", () => {
+  it("con solo `emisoras.editar` entra a Nuestras empresas", () => {
+    expect(primerDestinoDeSettings(["emisoras.editar"])).toBe("/settings/empresas-emisoras");
+  });
+
+  it("`configuracion.editar` ya no es la que decide esa pestaña", () => {
+    expect(primerDestinoDeSettings(["configuracion.editar"])).not.toBe("/settings/empresas-emisoras");
+  });
+});

@@ -253,6 +253,11 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
     que: "ver la pantalla Reportes: cursos más cursados, alumnos por período, empresas, embudo de leads por origen, recompra y ventas por año y por vendedor. Los ingresos por curso aparecen solo si además tiene ver cobranza. Por defecto la tienen Dirección y Coordinación",
     donde: "/reportes",
   },
+  // 2026-12-03 — «Nuestras empresas» con capacidad propia.
+  "emisoras.editar": {
+    que: "ver y editar «Nuestras empresas»: las razones sociales propias que emiten las facturas (alta, edición, archivar y reactivar). Hace falta para poder elegir quién emite al cargar una factura. Por defecto solo la tiene Dirección: se le puede dar a otro rol desde Roles",
+    donde: "/settings/empresas-emisoras",
+  },
 };
 
 /**
@@ -292,7 +297,7 @@ export const GRUPOS_CAPACIDADES: readonly {
   { titulo: "Conversaciones", incluye: (c) => c.startsWith("inbox.") },
   // 046 US6 — importar el historial es una operación de la plataforma.
   // 046 US8 — los reportes también van con la plataforma.
-  { titulo: "Plataforma", incluye: (c) => /^(configuracion|accesos|alumnos|areas|historial|reportes)\./.test(c) },
+  { titulo: "Plataforma", incluye: (c) => /^(configuracion|accesos|alumnos|areas|historial|reportes|emisoras)\./.test(c) },
 ];
 
 /**

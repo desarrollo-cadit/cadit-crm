@@ -14,7 +14,7 @@ const patchSchema = emisoraSchema.partial().extend({
 
 /** Editar, archivar y reactivar una de nuestras empresas. Misma capacidad que el alta. */
 export const PATCH = requireCapability(
-  "configuracion.editar",
+  "emisoras.editar",
   async (session, req: Request, ctx: Params) => {
     const { id } = await ctx.params;
     const body = await parseBody(req, patchSchema);

@@ -312,7 +312,7 @@ export const CATALOGO = [
   v("ajustes-mcp", "Ajustes", "Conexión con Claude", "staff", ["accesos.gestionar"],
     ["/settings/mcp"],
     "Crear un token por persona o por perfil, ver el valor una sola vez, revocar."),
-  v("ajustes-empresas-emisoras", "Ajustes", "Nuestras empresas", "staff", ["configuracion.editar"],
+  v("ajustes-empresas-emisoras", "Ajustes", "Nuestras empresas", "staff", ["emisoras.editar"],
     ["/settings/empresas-emisoras"],
     "Alta, edición y archivo de las empresas que emiten las facturas; se elige una al anotar cada factura."),
   v("ajustes-promociones", "Ajustes", "Promociones", "staff", ["academico.editar"],

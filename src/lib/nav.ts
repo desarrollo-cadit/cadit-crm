@@ -358,11 +358,11 @@ export const SETTINGS_TABS = [
   { href: "/settings/mcp", label: "Conexión con Claude", capability: "accesos.gestionar" },
   /**
    * Nuestras empresas: las razones sociales PROPIAS que emiten facturas (otra
-   * cosa que las empresas clientas de `/empresas`). `configuracion.editar`,
-   * como lo que se decide una vez para la academia. Al final: no cambia a
-   * dónde entra nadie.
+   * cosa que las empresas clientas de `/empresas`). `emisoras.editar`
+   * (2026-12-03: capacidad propia para repartirla por rol; antes colgaba de
+   * `configuracion.editar`). Al final: no cambia a dónde entra nadie.
    */
-  { href: "/settings/empresas-emisoras", label: "Nuestras empresas", capability: "configuracion.editar" },
+  { href: "/settings/empresas-emisoras", label: "Nuestras empresas", capability: "emisoras.editar" },
   /**
    * Promociones: descuentos con vigencia sobre el precio de lista y el popup de
    * la web. `academico.editar`, la misma que el precio de lista del curso y los

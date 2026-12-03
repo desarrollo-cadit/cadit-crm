@@ -183,6 +183,13 @@ export const CAPABILITIES = [
    * Coordinación. Los ingresos piden además `cobranza.ver`.
    */
   "reportes.ver",
+  /**
+   * 2026-12-03 — «Nuestras empresas» (`/settings/empresas-emisoras`): ver y
+   * editar las razones sociales PROPIAS que emiten facturas. Capacidad propia
+   * y no `configuracion.editar` para que el dueño pueda dársela a un rol (p. ej.
+   * Coordinación) sin abrirle toda la Configuración. De fábrica solo Dirección.
+   */
+  "emisoras.editar",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -278,6 +285,12 @@ const sinImportarHistorial = (c: Capability) => c !== "historial.importar";
 const sinReportes = (c: Capability) => c !== "reportes.ver";
 
 /**
+ * 2026-12-03 — «Nuestras empresas» es decisión de quien dirige; el dueño se la
+ * reparte a un rol con un tilde en /settings/roles.
+ */
+const sinEmisoras = (c: Capability) => c !== "emisoras.editar";
+
+/**
  * 2026-10-26 (decisión del dueño) — Coordinación no asigna ni quita
  * licencias: es tarea de soporte. Las sigue viendo en el roster.
  */
@@ -311,7 +324,8 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinFacturacion(c) &&
       sinMarketing(c) &&
       sinImportarHistorial(c) &&
-      sinReportes(c)
+      sinReportes(c) &&
+      sinEmisoras(c)
   ),
 };
 
@@ -355,7 +369,8 @@ export const SYSTEM_ROLES: readonly {
         sinAreas(c) &&
         sinConfigurarMarketing(c) &&
         sinImportarHistorial(c) &&
-        sinGestionarLicencias(c)
+        sinGestionarLicencias(c) &&
+        sinEmisoras(c)
     ),
   },
   {
@@ -373,7 +388,8 @@ export const SYSTEM_ROLES: readonly {
         sinFacturacion(c) &&
         sinMarketing(c) &&
         sinImportarHistorial(c) &&
-        sinReportes(c)
+        sinReportes(c) &&
+        sinEmisoras(c)
     ),
   },
   /**

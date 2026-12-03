@@ -92,7 +92,7 @@ export const GUIA_VIDEOS: readonly GuiaVideo[] = [
   { id: "ajustes-marketing", titulo: "Buzón de marketing", grupo: "Ajustes", audiencia: "staff", requiere: ["marketing.configurar"], orden: 86 },
   { id: "ajustes-historial", titulo: "Importar historial de cursadas", grupo: "Ajustes", audiencia: "staff", requiere: ["historial.importar"], orden: 87 },
   { id: "ajustes-mcp", titulo: "Conexión con Claude", grupo: "Ajustes", audiencia: "staff", requiere: ["accesos.gestionar"], orden: 88 },
-  { id: "ajustes-empresas-emisoras", titulo: "Nuestras empresas", grupo: "Ajustes", audiencia: "staff", requiere: ["configuracion.editar"], orden: 89 },
+  { id: "ajustes-empresas-emisoras", titulo: "Nuestras empresas", grupo: "Ajustes", audiencia: "staff", requiere: ["emisoras.editar"], orden: 89 },
   { id: "ajustes-promociones", titulo: "Promociones", grupo: "Ajustes", audiencia: "staff", requiere: ["academico.editar"], orden: 90 },
   { id: "ajustes-carga", titulo: "Carga rápida", grupo: "Ajustes", audiencia: "staff", requiere: ["configuracion.editar"], orden: 91 },
   { id: "prof-ingreso", titulo: "Ingresar y ver mis grupos", grupo: "Portal del profesor", audiencia: "profesor", requiere: [], orden: 92 },

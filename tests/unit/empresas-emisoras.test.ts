@@ -275,8 +275,12 @@ describe("estructura", () => {
   });
 
   it("la lista de Ajustes pide configuracion.editar y la de facturar, capacidades de facturación", () => {
-    expect(leer("src/app/api/settings/issuing-companies/route.ts")).toMatch(/requireCapability\(\s*"configuracion\.editar"/);
-    expect(leer("src/app/api/settings/issuing-companies/[id]/route.ts")).toMatch(/requireCapability\(\s*"configuracion\.editar"/);
+    // 2026-12-03 — Capacidad PROPIA (`emisoras.editar`), no `configuracion.editar`:
+    // así el dueño puede dársela a un rol sin abrirle toda la Configuración.
+    expect(leer("src/app/api/settings/issuing-companies/route.ts")).toMatch(/requireCapability\(\s*"emisoras\.editar"/);
+    expect(leer("src/app/api/settings/issuing-companies/[id]/route.ts")).toMatch(/requireCapability\(\s*"emisoras\.editar"/);
+    expect(leer("src/app/(app)/settings/empresas-emisoras/page.tsx")).toContain('"emisoras.editar"');
+    expect(leer("src/lib/nav.ts")).toMatch(/"\/settings\/empresas-emisoras"[^}]*capability: "emisoras\.editar"/);
     expect(leer("src/app/api/issuing-companies/route.ts")).toMatch(/requireCapability\(\s*"inscripciones\.editar"/);
   });
 

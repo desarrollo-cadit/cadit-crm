@@ -758,6 +758,8 @@ describe("FR-007/FR-008 — la vista se gobierna con `cobranza.ver` y se declara
       "talleres.ver",
       // 2026-11-06 — cargar el plan de cuotas y los pagos, tampoco.
       "cobranza.registrar",
+      // 2026-12-03 — configurar «Nuestras empresas», tampoco.
+      "emisoras.editar",
     ]);
     expect(CAPABILITIES.filter((c) => !posteriores.has(c))).toHaveLength(17);
     expect(CAPABILITIES).not.toContain("finanzas.ver" as Capability);

@@ -143,7 +143,10 @@ describe("SYSTEM_ROLES — la semilla de la fase 4", () => {
     expect(coord?.capabilities).not.toContain("historial.importar");
     // 2026-10-26 — ni asignar licencias: es de soporte (`licencias.gestionar`).
     expect(coord?.capabilities).not.toContain("licencias.gestionar");
-    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(6);
+    // 2026-12-03 — ni configurar «Nuestras empresas» (`emisoras.editar`): el
+    // dueño se la da a Coordinación con un tilde en /settings/roles si quiere.
+    expect(coord?.capabilities).not.toContain("emisoras.editar");
+    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(7);
   });
 
   /**
@@ -344,6 +347,25 @@ describe("045 — marketing.ver / marketing.enviar / marketing.configurar", () =
       expect(hasCapability("member", c)).toBe(true);
       expect(hasCapability("soporte", c)).toBe(false);
     }
+  });
+});
+
+/**
+ * 2026-12-03 — `emisoras.editar` (Nuestras empresas): capacidad PROPIA para poder
+ * dársela o quitársela a un rol sin abrir toda la Configuración. De fábrica solo
+ * Dirección; el dueño la reparte desde /settings/roles.
+ */
+describe("2026-12-03 — emisoras.editar", () => {
+  const byKey = (k: string) => SYSTEM_ROLES.find((r) => r.key === k)!;
+  it("solo Dirección la trae de fábrica", () => {
+    expect(byKey("direccion").capabilities).toContain("emisoras.editar");
+    for (const key of ["coordinacion", "soporte", "administracion", "ventas"]) {
+      expect(byKey(key).capabilities, key).not.toContain("emisoras.editar");
+    }
+  });
+  it("es independiente de `configuracion.editar`", () => {
+    expect(CAPABILITIES).toContain("emisoras.editar");
+    expect(CAPABILITIES).toContain("configuracion.editar");
   });
 });
 
