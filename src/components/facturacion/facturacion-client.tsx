@@ -1088,9 +1088,9 @@ export function FacturacionClient({
         <SinCoincidencias mensaje="Ninguna venta coincide con la búsqueda y los filtros." onLimpiar={limpiarFiltros} />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border bg-card">
-            <Table>
-              <TableHeader className="bg-subtle">
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <Table conScroll>
+              <TableHeader fijo>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Alumno</TableHead>
                   <TableHead>Curso y grupo</TableHead>

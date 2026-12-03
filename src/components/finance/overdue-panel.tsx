@@ -109,8 +109,8 @@ export function OverduePanel() {
         </p>
       ) : (
         <div className="rounded-lg border">
-          <Table>
-            <TableHeader className="bg-subtle">
+          <Table conScroll>
+            <TableHeader fijo>
               <TableRow>
                 <TableHead>Alumno</TableHead>
                 <TableHead>Grupo</TableHead>

@@ -230,9 +230,9 @@ export function FinalResultsPanel({
       {cierre.alumnos.length === 0 ? (
         <p className="text-sm text-muted-foreground">Este grupo no tiene alumnos.</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
-            <TableHeader className="bg-subtle">
+        <div className="overflow-hidden rounded-md border">
+          <Table conScroll>
+            <TableHeader fijo>
               <TableRow>
                 <TableHead>Alumno</TableHead>
                 <TableHead>Asistencia</TableHead>

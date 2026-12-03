@@ -444,8 +444,8 @@ export function LicensesView({
                             {canEdit ? " Usá «Editar» para definir cuántas licencias tiene de cada programa." : ""}
                           </p>
                         ) : (
-                          <Table>
-                            <TableHeader className="bg-subtle">
+                          <Table conScroll>
+                            <TableHeader fijo>
                               <TableRow>
                                 <TableHead>Programa</TableHead>
                                 <TableHead className="text-right">Cupo</TableHead>
@@ -501,8 +501,8 @@ export function LicensesView({
             </section>
 
             <div className="overflow-hidden rounded-lg border bg-card">
-              <Table>
-                <TableHeader className="bg-subtle">
+              <Table conScroll>
+                <TableHeader fijo>
                   <TableRow>
                     <TableHead>Programa</TableHead>
                     <TableHead className="text-right">Total</TableHead>
@@ -740,8 +740,8 @@ export function LicensesView({
                   />
                 ) : (
                   <div className="overflow-hidden rounded-lg border bg-card">
-                    <Table>
-                      <TableHeader className="bg-subtle">
+                    <Table conScroll>
+                      <TableHeader fijo>
                         <TableRow>
                           <TableHead>Alumno o profesor</TableHead>
                           <TableHead>Grupo</TableHead>

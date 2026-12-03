@@ -424,8 +424,8 @@ export function FinanzasClient({
                         </span>
                       </span>
                     </div>
-                    <Table>
-                      <TableHeader>
+                    <Table conScroll>
+                      <TableHeader fijo>
                         <TableRow>
                           <TableHead>Fecha</TableHead>
                           <TableHead>Alumno</TableHead>
@@ -497,8 +497,8 @@ export function FinanzasClient({
                         </span>
                       </span>
                     </div>
-                    <Table>
-                      <TableHeader>
+                    <Table conScroll>
+                      <TableHeader fijo>
                         <TableRow>
                           <TableHead>Vencimiento</TableHead>
                           <TableHead>Alumno</TableHead>
@@ -566,8 +566,8 @@ export function FinanzasClient({
                 No cuentan para ningún total de Caja. Se listan aparte para que
                 una anulación posterior a la transcripción se pueda rastrear.
               </p>
-              <Table>
-                <TableHeader>
+              <Table conScroll>
+                <TableHeader fijo>
                   <TableRow>
                     <TableHead>Fecha del cobro</TableHead>
                     <TableHead>Anulado el</TableHead>

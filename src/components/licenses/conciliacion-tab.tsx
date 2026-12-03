@@ -555,9 +555,9 @@ function Cuentas({ equipo, programa }: { equipo: EquipoDelReporte; programa: str
   const filas = equipo.resumen.filter((r) => !programa || r.softwareId === programa);
   if (filas.length === 0) return null;
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
-      <Table>
-        <TableHeader className="bg-subtle">
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <Table conScroll>
+        <TableHeader fijo>
           <TableRow>
             <TableHead>Programa</TableHead>
             <TableHead className="text-right">Cupo</TableHead>
@@ -629,9 +629,9 @@ function ListaDeCasos({
     return <p className="rounded-lg border border-dashed bg-card p-4 text-sm text-muted-foreground">{vacio}</p>;
   }
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
-      <Table>
-        <TableHeader className="bg-subtle">
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <Table conScroll>
+        <TableHeader fijo>
           <TableRow>
             <TableHead>Persona</TableHead>
             <TableHead>Programa</TableHead>
@@ -740,9 +740,9 @@ function ListaDePendientes({ pendientes }: { pendientes: readonly PendienteDto[]
     );
   }
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
-      <Table>
-        <TableHeader className="bg-subtle">
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <Table conScroll>
+        <TableHeader fijo>
           <TableRow>
             <TableHead>Qué hacer en Autodesk</TableHead>
             <TableHead>Persona</TableHead>

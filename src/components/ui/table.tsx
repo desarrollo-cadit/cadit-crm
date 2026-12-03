@@ -3,8 +3,17 @@ import { cn } from "@/lib/utils";
 export function Table({
   className,
   containerClassName,
+  conScroll = false,
   ...props
 }: React.HTMLAttributes<HTMLTableElement> & {
+  /**
+   * 2026-12-03 — Para listas largas: acota el alto del contenedor (70% de la
+   * pantalla) y el scroll, de los DOS ejes, vive en la propia tabla. Sin esto,
+   * con cientos de filas la barra de scroll horizontal queda al final de la
+   * página y hay que bajar hasta el fondo para usarla. Va junto con
+   * `<TableHeader fijo>`, para no perder qué columna es cuál al bajar.
+   */
+  conScroll?: boolean;
   /**
    * 021 — Clases del CONTENEDOR de scroll, no de la tabla.
    *
@@ -18,7 +27,7 @@ export function Table({
   containerClassName?: string;
 }) {
   return (
-    <div className={cn("relative w-full overflow-auto", containerClassName)}>
+    <div className={cn("relative w-full overflow-auto", conScroll && "max-h-[70vh]", containerClassName)}>
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
     </div>
   );
@@ -26,9 +35,18 @@ export function Table({
 
 export function TableHeader({
   className,
+  fijo = false,
   ...props
-}: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("[&_tr]:border-b", className)} {...props} />;
+}: React.HTMLAttributes<HTMLTableSectionElement> & {
+  /** Encabezado pegado arriba al scrollear (usar con `<Table conScroll>`). Lleva fondo propio. */
+  fijo?: boolean;
+}) {
+  return (
+    <thead
+      className={cn("[&_tr]:border-b", fijo && "sticky top-0 z-10 bg-subtle", className)}
+      {...props}
+    />
+  );
 }
 
 export function TableBody({

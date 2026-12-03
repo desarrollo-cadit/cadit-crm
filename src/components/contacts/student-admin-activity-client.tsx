@@ -123,8 +123,8 @@ function SignInsCard({ signIns }: { signIns: AdminActivityDto["signIns"] }) {
             no quedaron guardados y no se pueden reconstruir.
           </p>
         ) : (
-          <Table>
-            <TableHeader>
+          <Table conScroll>
+            <TableHeader fijo>
               <TableRow>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Dispositivo</TableHead>
@@ -288,8 +288,8 @@ function ActivityLogCard({ activity }: { activity: AdminActivityDto["activity"] 
             quedó guardado.
           </p>
         ) : (
-          <Table>
-            <TableHeader>
+          <Table conScroll>
+            <TableHeader fijo>
               <TableRow>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Acción</TableHead>
