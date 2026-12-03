@@ -399,8 +399,8 @@ export async function createEnrollment(
   // Licencias. Las hijas automáticas las reciben en `inscribirEnModulos`.
   await sincronizarLicenciasDelGrupo(organizationId, [creada.id]);
 
-  // 041 — Una VENTA (madre con cohorte, no taller) le avisa a Administración
-  // para facturarla, con copia al vendedor: encolada acá, mandada tras el commit.
+  // 041 — Una VENTA (madre con cohorte, no taller) le avisa a su VENDEDOR
+  // (Administración ya no lo recibe, 2026-12-03): encolada acá, mandada tras el commit.
   if (opts.avisoInterno !== false && esVentaParaAviso(nueva)) {
     await avisarAAdministracion(organizationId, { kind: "inscripcion_nueva", enrollmentId: creada.id });
   }

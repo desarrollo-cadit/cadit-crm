@@ -39,8 +39,9 @@ import {
 } from "@/server/staff-notices";
 
 /**
- * 041 — Avisos internos de cobranza a Administración: la venta nueva (con
- * copia al vendedor), el pago registrado y el resumen semanal de morosidad.
+ * 041 — Avisos internos de cobranza: el pago registrado y el resumen semanal de
+ * morosidad (a Administración) y la venta nueva (desde 2026-12-03, SOLO al
+ * vendedor de la venta: Administración ya no la recibe).
  *
  * Mismo motor que 039 (`src/server/staff-notices.ts`): reclamo
  * compare-and-swap en una transacción corta, correo FUERA de toda

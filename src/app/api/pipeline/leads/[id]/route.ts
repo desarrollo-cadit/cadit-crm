@@ -125,8 +125,8 @@ export const PATCH = requireCapability(
   if (!updated[0]) return apiError(404, "not_found", "Inscripción no encontrada");
 
   /**
-   * 041 — El lead que recibe cohorte es una venta nueva: aviso a
-   * Administración (encolado acá, mandado tras el commit). Mudar de una
+   * 041 — El lead que recibe cohorte es una venta nueva: aviso al vendedor
+   * (encolado acá, mandado tras el commit; Administración ya no lo recibe). Mudar de una
    * cohorte a otra no lo es, y la llave por inscripción impide un segundo
    * aviso si el lead vuelve a "sin cohorte" y otra vez a una cohorte.
    */

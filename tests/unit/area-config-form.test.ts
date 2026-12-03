@@ -134,8 +134,8 @@ describe("Configuración › Áreas — formulario", () => {
     expect(AREA_HELP.soporte).toMatch(/grupo confirmado/);
     expect(AREA_HELP.administracion).toMatch(/facturación/);
     // 041 — Lo que le llega a Administración desde los avisos de cobranza.
-    expect(AREA_HELP.administracion).toMatch(/inscripción nueva/);
-    expect(AREA_HELP.administracion).toMatch(/vendedor/);
+    // 2026-12-03 — Ya NO recibe la inscripción nueva (va solo al vendedor).
+    expect(AREA_HELP.administracion).not.toMatch(/inscripción nueva/);
     expect(AREA_HELP.administracion).toMatch(/pago registrado/);
     expect(AREA_HELP.administracion).toMatch(/morosidad/);
   });

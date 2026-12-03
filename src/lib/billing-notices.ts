@@ -17,7 +17,7 @@ import {
 /**
  * 041 — Avisos internos de cobranza: las reglas.
  *
- * Tres avisos a **Administración**, sobre el mismo registro e idempotencia
+ * Tres avisos de cobranza, sobre el mismo registro e idempotencia
  * que los de 039 (`staff_notice`):
  *
  *  - `inscripcion_nueva` → al crearse una VENTA. Desde 2026-12-03 va SOLO al
@@ -331,7 +331,7 @@ function condicionDePago(emp: EmpresaParaFacturar): string {
   return "sin condición cargada";
 }
 
-/** El aviso de una venta nueva: lo que Administración necesita para facturarla. */
+/** El aviso de una venta nueva, para el vendedor: los datos de la venta y de la empresa a la que se factura. */
 export function armarAvisoInscripcion(d: DatosAvisoInscripcion): { subject: string; html: string } {
   const titulo = nombreDeCohorte(d.curso, d.cohorte);
   const subject = `Nueva inscripción: ${d.alumno.nombre} · ${titulo}`;

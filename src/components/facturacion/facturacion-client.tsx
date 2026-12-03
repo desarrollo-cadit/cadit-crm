@@ -131,7 +131,7 @@ export function FacturacionClient({
   initialTab?: PestanaFacturacion;
   /** 2026-10-26 — De `?grupo=<id>`: abre filtrada por ese grupo. */
   initialCohortId?: string | null;
-  /** `configuracion.editar`: ofrecer el enlace a la pantalla donde se cargan nuestras empresas. */
+  /** `emisoras.editar`: ofrecer el enlace a la pantalla donde se cargan nuestras empresas. */
   puedeConfigurarEmisoras?: boolean;
 }) {
   const [estado, setEstado] = usePestanaEnUrl<EstadoFacturacion>(initialTab);
@@ -559,10 +559,10 @@ export function FacturacionClient({
 
   /** Una venta; `enGrupo` = va debajo del encabezado de su empresa, que lleva la factura única. */
   function renderVenta(f: FilaFacturacion, enGrupo: boolean, ventaEnBloque = false) {
-  const borrador = borradores[f.enrollmentId] ?? f.invoiceNumber ?? "";
-  const emisoraElegida = emisorasElegidas[f.enrollmentId] ?? f.emisora?.id ?? "";
-  const fechaElegida = fechasElegidas[f.enrollmentId] ?? f.fechaFactura ?? "";
-                    return (
+    const borrador = borradores[f.enrollmentId] ?? f.invoiceNumber ?? "";
+    const emisoraElegida = emisorasElegidas[f.enrollmentId] ?? f.emisora?.id ?? "";
+    const fechaElegida = fechasElegidas[f.enrollmentId] ?? f.fechaFactura ?? "";
+    return (
       <>
       <TableRow key={f.enrollmentId} className="hover:bg-subtle">
                             <TableCell className="font-medium">
