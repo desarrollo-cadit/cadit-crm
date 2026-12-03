@@ -764,6 +764,13 @@
       "when": 1796391547114,
       "tag": "0108_cobranza_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796391547115,
+      "tag": "0109_costos_del_grupo",
+      "breakpoints": true
     }
   ]
 }

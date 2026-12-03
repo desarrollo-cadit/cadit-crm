@@ -84,6 +84,8 @@ const prefixes = {
   // Cotización oficial de una moneda local contra el USD, y el objetivo anual de facturación.
   fxRate: "fxr",
   billingGoal: "bgo",
+  // Costos de un grupo (el profesor y su factura, el material…).
+  cohortCost: "ccs",
   // 2026-10-07 — el registro de actividad (hoy: ingresos al portal).
   activityLog: "act",
   // 029 — agente por áreas: configuración, caso derivado y cada correo del caso.

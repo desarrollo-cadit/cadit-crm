@@ -101,6 +101,8 @@ export default async function CohortPage({
     verCursosOffline: puedeVerPrograma && !esModulo,
     tieneEvaluaciones,
     emiteCertificado,
+    // 2026-12-03 — la pestaña Costos pide su propia capacidad (no `cobranza.ver`).
+    verCostos: caps.includes("costos.ver"),
   });
   const pestanaPorDefecto = isSpecialization ? "recorrido" : "alumnos";
   const initialTab = leerPestana(tab, pestanas, pestanaPorDefecto, ALIAS_DEL_GRUPO);
@@ -139,6 +141,9 @@ export default async function CohortPage({
           esModulo={esModulo}
           tieneEvaluaciones={tieneEvaluaciones}
           emiteCertificado={emiteCertificado}
+          // 2026-12-03 — costos del grupo: ver y cargar, cada uno con su capacidad.
+          canViewCosts={caps.includes("costos.ver")}
+          canEditCosts={caps.includes("costos.editar")}
           initialTab={initialTab}
         />
       </div>

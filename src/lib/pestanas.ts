@@ -44,7 +44,8 @@ export type PestanaDelGrupo =
   | "asistencia"
   | "evaluacion"
   | "avisos"
-  | "cursos-offline";
+  | "cursos-offline"
+  | "costos";
 export const ALIAS_DEL_GRUPO: Readonly<Record<string, PestanaDelGrupo>> = {
   program: "recorrido",
   roster: "alumnos",
@@ -53,6 +54,7 @@ export const ALIAS_DEL_GRUPO: Readonly<Record<string, PestanaDelGrupo>> = {
   grading: "evaluacion",
   announcements: "avisos",
   offline: "cursos-offline",
+  costs: "costos",
 };
 
 /**
@@ -71,6 +73,12 @@ export function pestanasDelGrupo(opts: {
    */
   tieneEvaluaciones?: boolean;
   emiteCertificado?: boolean;
+  /**
+   * 2026-12-03 — `costos.ver`: la pestaña «Costos» (lo que cuesta dictar el
+   * grupo frente a lo cobrado). Va AL FINAL: es plata de la academia, no gestión
+   * de la cursada. Sin la capacidad no existe y `?tab=costos` cae a la default.
+   */
+  verCostos?: boolean;
 }): PestanaDelGrupo[] {
   // La pestaña existe siempre: sin evaluaciones es «Resultado final» y certificados.
   return [
@@ -81,6 +89,7 @@ export function pestanasDelGrupo(opts: {
     "evaluacion",
     "avisos",
     ...(opts.verCursosOffline ? (["cursos-offline"] as const) : []),
+    ...(opts.verCostos ? (["costos"] as const) : []),
   ];
 }
 

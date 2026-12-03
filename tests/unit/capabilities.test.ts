@@ -150,7 +150,10 @@ describe("SYSTEM_ROLES — la semilla de la fase 4", () => {
     expect(coord?.capabilities).not.toContain("objetivos.editar");
     // 2026-12-03 — ni recibir el aviso de pagos por vencer (`cobranza.avisos`): es de Administración.
     expect(coord?.capabilities).not.toContain("cobranza.avisos");
-    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(9);
+    // 2026-12-03 — ni ver ni cargar los costos de un grupo (`costos.ver` / `costos.editar`).
+    expect(coord?.capabilities).not.toContain("costos.ver");
+    expect(coord?.capabilities).not.toContain("costos.editar");
+    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(11);
   });
 
   /**
@@ -406,6 +409,29 @@ describe("2026-12-03 — cobranza.avisos", () => {
   });
   it("no se le abre a Soporte por la vía de respaldo del código", () => {
     expect(capabilitiesFor("soporte")).not.toContain("cobranza.avisos");
+  });
+});
+
+/**
+ * 2026-12-03 — `costos.ver` / `costos.editar` (costos de un grupo: el profesor y su
+ * factura, el material…): es lo que la academia le PAGA a otros, así que no se
+ * reparte de fábrica a quien coordina. Dirección (que tiene todas) y Administración,
+ * que carga las facturas de los proveedores.
+ */
+describe("2026-12-03 — costos.ver / costos.editar", () => {
+  const byKey = (k: string) => SYSTEM_ROLES.find((r) => r.key === k)!;
+  it("Dirección y Administración las tienen; Coordinación, Soporte y Ventas no", () => {
+    for (const cap of ["costos.ver", "costos.editar"] as const) {
+      expect(byKey("direccion").capabilities).toContain(cap);
+      expect(byKey("administracion").capabilities).toContain(cap);
+      for (const key of ["coordinacion", "soporte", "ventas"]) {
+        expect(byKey(key).capabilities, `${key} ${cap}`).not.toContain(cap);
+      }
+    }
+  });
+  it("no se le abren a Soporte por la vía de respaldo del código", () => {
+    expect(capabilitiesFor("soporte")).not.toContain("costos.ver");
+    expect(capabilitiesFor("soporte")).not.toContain("costos.editar");
   });
 });
 

@@ -76,11 +76,14 @@ describe("FR-001 — el rol `administracion` existe y lleva exactamente 4 capaci
     "cobranza.registrar",
     // 2026-12-03 — Recibe el aviso de los pagos próximos a vencer: es quien cobra.
     "cobranza.avisos",
+    // 2026-12-03 — Carga las facturas de los proveedores (el profesor, el material…).
+    "costos.ver",
+    "costos.editar",
   ];
 
   it("lleva las cuatro de 026, las dos de 040, la de 042 y la de cobranza.registrar, y ni una más", () => {
     expect([...rol!.capabilities].sort()).toEqual([...ESPERADAS_040].sort());
-    expect(rol!.capabilities).toHaveLength(9);
+    expect(rol!.capabilities).toHaveLength(11);
   });
 
   /**
@@ -154,6 +157,9 @@ describe("FR-002/FR-003 — la migración siembra el rol donde falta y no pisa n
       "cobranza.registrar",
       // 2026-12-03 — llega por la 0108.
       "cobranza.avisos",
+      // 2026-12-03 — llegan por la 0109.
+      "costos.ver",
+      "costos.editar",
     ]);
     expect([...listas[0]!].sort()).toEqual(
       rol.capabilities.filter((c) => !de040.has(c)).sort()
@@ -768,6 +774,9 @@ describe("FR-007/FR-008 — la vista se gobierna con `cobranza.ver` y se declara
       "objetivos.editar",
       // 2026-12-03 — recibir el aviso de pagos por vencer, tampoco.
       "cobranza.avisos",
+      // 2026-12-03 — ver y cargar los costos de un grupo, tampoco.
+      "costos.ver",
+      "costos.editar",
     ]);
     expect(CAPABILITIES.filter((c) => !posteriores.has(c))).toHaveLength(17);
     expect(CAPABILITIES).not.toContain("finanzas.ver" as Capability);

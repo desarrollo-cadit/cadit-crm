@@ -82,6 +82,8 @@ const GRANTS = [
   migracion("0107_objetivo_de_facturacion.sql"),
   // 2026-12-03 — `cobranza.avisos` (dirección y administración).
   migracion("0108_cobranza_avisos.sql"),
+  // 2026-12-03 — `costos.ver` y `costos.editar` (dirección y administración).
+  migracion("0109_costos_del_grupo.sql"),
 ].join("\n");
 
 /**

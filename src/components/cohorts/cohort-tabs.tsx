@@ -11,6 +11,7 @@ import { ProgramClassesClient } from "@/components/cohorts/program-classes-clien
 import { ProgramClient } from "@/components/cohorts/program-client";
 import { ProgramSheetSwitcher } from "@/components/cohorts/program-sheet-switcher";
 import { RosterClient } from "@/components/cohorts/roster-client";
+import { CostsClient } from "@/components/cohorts/costs-client";
 import { ModuleRosterClient } from "@/components/cohorts/module-roster-client";
 
 const ETIQUETA: Record<PestanaDelGrupo, string> = {
@@ -21,6 +22,7 @@ const ETIQUETA: Record<PestanaDelGrupo, string> = {
   evaluacion: "Evaluación",
   avisos: "Avisos",
   "cursos-offline": "Cursos offline",
+  costos: "Costos",
 };
 
 /**
@@ -43,6 +45,8 @@ export function CohortTabs({
   canFollowUp = false,
   canInvoice = false,
   canManageLicenses = false,
+  canViewCosts = false,
+  canEditCosts = false,
   esEspecializacion,
   esModulo = false,
   tieneEvaluaciones = true,
@@ -112,6 +116,13 @@ export function CohortTabs({
    * duro.
    */
   esEspecializacion: boolean;
+  /**
+   * 2026-12-03 — Costos del grupo: `costos.ver` muestra la pestaña y `costos.editar`
+   * deja cargar, corregir y borrar. Son capacidades propias (lo que la academia le
+   * paga a otros), no las de cobranza.
+   */
+  canViewCosts?: boolean;
+  canEditCosts?: boolean;
 }) {
   // 029 — En una especialización se entra por el Recorrido: es la pantalla
   // que responde "¿cómo va cada uno, módulo por módulo?".
@@ -136,6 +147,7 @@ export function CohortTabs({
     verCursosOffline: canViewAcademic && !esModulo,
     tieneEvaluaciones,
     emiteCertificado,
+    verCostos: canViewCosts,
   });
 
   return (
@@ -214,6 +226,8 @@ export function CohortTabs({
             canEdit={canEditAttendance}
             canReschedule={canEditAcademic}
           />
+        ) : tab === "costos" ? (
+          <CostsClient cohortId={cohortId} canEdit={canEditCosts} esModulo={esModulo} />
         ) : tab === "cursos-offline" ? (
           <CohortOfflineCoursesClient cohortId={cohortId} canEdit={canEditAcademic} />
         ) : tab === "evaluacion" ? (

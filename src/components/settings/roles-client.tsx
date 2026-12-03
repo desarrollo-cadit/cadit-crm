@@ -70,6 +70,8 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "emisoras.editar": "Configurar «Nuestras empresas» (las que emiten facturas)",
   "objetivos.editar": "Fijar el objetivo de facturación anual",
   "cobranza.avisos": "Recibir el aviso de pagos próximos a vencer (Para resolver)",
+  "costos.ver": "Ver los costos de un grupo (profesor, material…) y su resultado",
+  "costos.editar": "Cargar, corregir y borrar los costos de un grupo",
 };
 
 /**
@@ -93,7 +95,7 @@ const GROUPS: { title: string; match: (c: string) => boolean }[] = [
   {
     title: "Comercial y financiero",
     // 045 — `marketing.*` también, igual que en la guía.
-    match: (c) => /^(contactos|inscripciones|cobranza|empresas|facturacion|marketing)\./.test(c),
+    match: (c) => /^(contactos|inscripciones|cobranza|empresas|facturacion|marketing|costos)\./.test(c),
   },
   { title: "Conversaciones", match: (c) => c.startsWith("inbox.") },
   // 046 US6 — `historial.importar` va con Plataforma, igual que en la guía.

@@ -268,6 +268,15 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
     que: "recibir en «Para resolver» del inicio el aviso de los pagos próximos a vencer: las cuotas de un plan que vencen en los próximos 7 días, con quién debería pagar y hasta qué día como máximo. Hace falta además ver cobranza para resolverlo. Por defecto la tienen Administración (que es quien cobra) y Dirección, que tiene todas",
     donde: "/",
   },
+  // 2026-12-03 — Costos de un grupo.
+  "costos.ver": {
+    que: "ver la pestaña «Costos» de un grupo: lo que cuesta dictarlo (el profesor y su factura, el material, la plataforma…) frente a lo cobrado, con el resultado por moneda. Es lo que la academia le paga a otros, por eso por defecto la tienen solo Dirección y Administración",
+    donde: "/academico",
+  },
+  "costos.editar": {
+    que: "cargar, corregir y borrar los costos de un grupo, con la factura que emitió cada proveedor. Hace falta además poder verlos. Por defecto la tienen Dirección y Administración: se le puede dar a otro rol desde Roles",
+    donde: "/academico",
+  },
 };
 
 /**
@@ -302,7 +311,7 @@ export const GRUPOS_CAPACIDADES: readonly {
     titulo: "Comercial y financiero",
     // 040 — `empresas.editar` va con lo comercial.
     // 045 — `marketing.*` también: convertir leads es trabajo comercial.
-    incluye: (c) => /^(contactos|inscripciones|cobranza|empresas|facturacion|marketing)\./.test(c),
+    incluye: (c) => /^(contactos|inscripciones|cobranza|empresas|facturacion|marketing|costos)\./.test(c),
   },
   { titulo: "Conversaciones", incluye: (c) => c.startsWith("inbox.") },
   // 046 US6 — importar el historial es una operación de la plataforma.

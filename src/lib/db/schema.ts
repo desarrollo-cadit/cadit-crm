@@ -931,6 +931,48 @@ export const fxRate = pgTable(
 );
 
 /**
+ * 2026-12-03 — COSTOS de un grupo: lo que cuesta dictarlo (el profesor y la
+ * factura que nos emitió, el material, la plataforma, el alquiler…), para
+ * compararlo con lo cobrado. `category` es una lista CERRADA en el código
+ * (`src/lib/cohort-costs.ts`, sin restricción en la base: agregar una categoría
+ * no pide migración); «otro» exige `detail`. Todo en centésimos y en la moneda
+ * del costo: nunca se mezclan monedas. `paid_on` NULL = todavía por pagar.
+ */
+export const cohortCost = pgTable(
+  "cohort_cost",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    cohortId: text("cohort_id")
+      .notNull()
+      .references(() => cohort.id, { onDelete: "cascade" }),
+    category: text("category").notNull(),
+    /** Solo si la categoría es «profesor». Si se borra el profesor, el costo queda (con su proveedor en texto). */
+    teacherId: text("teacher_id").references(() => teacher.id, { onDelete: "set null" }),
+    /** Quien nos factura: el profesor, una empresa… */
+    supplier: text("supplier"),
+    detail: text("detail"),
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    currency: text("currency", { enum: CURRENCIES }).notNull(),
+    /** La factura que NOS emitió el proveedor. */
+    invoiceNumber: text("invoice_number"),
+    invoiceDate: date("invoice_date", { mode: "string" }),
+    paidOn: date("paid_on", { mode: "string" }),
+    notes: text("notes"),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("cohort_cost_org_cohort_idx").on(t.organizationId, t.cohortId),
+    check("cohort_cost_amount_positive", sql`${t.amount} > 0`),
+    check("cohort_cost_otro_con_detalle", sql`${t.category} <> 'otro' OR length(trim(coalesce(${t.detail}, ''))) > 0`),
+  ]
+);
+
+/**
  * 2026-12-03 — Objetivo de facturación ANUAL de cursos, en USD (centésimos).
  * Uno por organización y año. El avance NO se guarda: se calcula al leer con lo
  * facturado (`src/lib/objetivo-facturacion.ts`), así nunca queda desactualizado.

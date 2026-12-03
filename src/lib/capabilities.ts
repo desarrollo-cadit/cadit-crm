@@ -205,6 +205,16 @@ export const CAPABILITIES = [
    * Dirección la tiene porque tiene todas; el dueño la reparte desde /settings/roles.
    */
   "cobranza.avisos",
+  /**
+   * 2026-12-03 — COSTOS de un grupo (pestaña «Costos»): lo que cuesta dictarlo —el
+   * profesor y la factura que nos emitió, el material, la plataforma, el
+   * alquiler— frente a lo cobrado. Es lo que la academia le PAGA a otros: no se
+   * reparte de fábrica a quien coordina. `.ver` lee los costos y el resultado del
+   * grupo; `.editar` los carga, corrige y borra. De fábrica Dirección (que tiene
+   * todas) y Administración, que carga las facturas de los proveedores.
+   */
+  "costos.ver",
+  "costos.editar",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -311,6 +321,9 @@ const sinObjetivos = (c: Capability) => c !== "objetivos.editar";
 /** 2026-12-03 — El aviso de pagos por vencer es de Administración (y de Dirección, que las tiene todas). */
 const sinAvisosDeCobro = (c: Capability) => c !== "cobranza.avisos";
 
+/** 2026-12-03 — Los costos de un grupo son de Administración y de Dirección (que tiene todas). */
+const sinCostos = (c: Capability) => c !== "costos.ver" && c !== "costos.editar";
+
 /**
  * 2026-10-26 (decisión del dueño) — Coordinación no asigna ni quita
  * licencias: es tarea de soporte. Las sigue viendo en el roster.
@@ -348,7 +361,8 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinReportes(c) &&
       sinEmisoras(c) &&
       sinObjetivos(c) &&
-      sinAvisosDeCobro(c)
+      sinAvisosDeCobro(c) &&
+      sinCostos(c)
     ),
 };
 
@@ -395,7 +409,8 @@ export const SYSTEM_ROLES: readonly {
         sinGestionarLicencias(c) &&
         sinEmisoras(c) &&
         sinObjetivos(c) &&
-        sinAvisosDeCobro(c)
+        sinAvisosDeCobro(c) &&
+        sinCostos(c)
       ),
   },
   {
@@ -416,7 +431,8 @@ export const SYSTEM_ROLES: readonly {
         sinReportes(c) &&
         sinEmisoras(c) &&
         sinObjetivos(c) &&
-        sinAvisosDeCobro(c)
+        sinAvisosDeCobro(c) &&
+        sinCostos(c)
       ),
   },
   /**
@@ -470,6 +486,9 @@ export const SYSTEM_ROLES: readonly {
       "facturacion.editar",
       // 2026-12-03 — Recibe el aviso de los pagos próximos a vencer: es quien cobra.
       "cobranza.avisos",
+      // 2026-12-03 — Carga las facturas de los proveedores: el profesor, el material…
+      "costos.ver",
+      "costos.editar",
     ],
   },
   /**
