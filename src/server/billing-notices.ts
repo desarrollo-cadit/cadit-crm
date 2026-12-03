@@ -277,10 +277,11 @@ async function prepararEnvio(
         leerVendedor(organizationId, venta.sellerId),
         leerEmpresa(organizationId, venta.companyId),
       ]);
+      // Solo el vendedor (Administración ya no lo recibe): sin correo del vendedor no hay a quién mandarlo.
       destinatarios = destinatariosDeVenta(
-        area,
         vendedor ? { email: vendedor.email, userEmail: vendedor.userEmail, archived: vendedor.archivedAt !== null } : null
       );
+      if (!destinatarios) return omitir("vendedor_sin_correo");
       correo = armarAvisoInscripcion({
         alumno: {
           nombre: nombre(venta.firstName, venta.lastName),

@@ -119,8 +119,8 @@ describe("pasaAVenta — el lead que recibe cohorte", () => {
   });
 });
 
-describe("destinatariosDeVenta — Administración + el vendedor de la venta", () => {
-  const admin = { enabled: true, mailbox: "admin@cadit.test", ccEmails: ["conta@cadit.test"] };
+describe("destinatariosDeVenta — SOLO el vendedor de la venta", () => {
+  const vendedor = { email: "vale@cadit.test", userEmail: null, archived: false };
 
   it("el correo del vendedor; si está vacío, el de su cuenta del panel", () => {
     expect(correoDelVendedor({ email: "vale@cadit.test", userEmail: "otra@cadit.test", archived: false })).toBe(
@@ -137,33 +137,24 @@ describe("destinatariosDeVenta — Administración + el vendedor de la venta", (
     expect(correoDelVendedor(null)).toBeNull();
   });
 
-  it("To = casilla de Administración; el vendedor va en copia", () => {
-    expect(destinatariosDeVenta(admin, { email: "vale@cadit.test", userEmail: null, archived: false })).toEqual({
-      to: ["admin@cadit.test"],
-      cc: ["conta@cadit.test", "vale@cadit.test"],
-    });
+  /**
+   * 2026-12-03 (decisión del dueño) — Administración YA NO recibe el correo de
+   * «nueva inscripción»; el vendedor de la venta sí. Antes iba a la casilla de
+   * Administración con el vendedor en copia.
+   */
+  it("To = el vendedor, y nadie más: ni la casilla de Administración ni sus copias", () => {
+    expect(destinatariosDeVenta(vendedor)).toEqual({ to: ["vale@cadit.test"], cc: [] });
   });
 
-  it("sin repetir a quien ya está (sin distinguir mayúsculas)", () => {
-    expect(destinatariosDeVenta(admin, { email: "CONTA@cadit.test", userEmail: null, archived: false })).toEqual({
-      to: ["admin@cadit.test"],
-      cc: ["conta@cadit.test"],
-    });
+  it("vendedor archivado, sin correo o sin vendedor → no hay a quién mandárselo (null)", () => {
+    expect(destinatariosDeVenta({ ...vendedor, archived: true })).toBeNull();
+    expect(destinatariosDeVenta({ email: null, userEmail: null, archived: false })).toBeNull();
+    expect(destinatariosDeVenta(null)).toBeNull();
   });
 
-  it("vendedor archivado o sin correo → solo Administración", () => {
-    expect(destinatariosDeVenta(admin, { email: "vale@cadit.test", userEmail: null, archived: true })).toEqual({
-      to: ["admin@cadit.test"],
-      cc: ["conta@cadit.test"],
-    });
-    expect(destinatariosDeVenta(admin, null)).toEqual({ to: ["admin@cadit.test"], cc: ["conta@cadit.test"] });
-  });
-
-  it("Administración apagada o sin casilla → se omite, aunque el vendedor tenga correo", () => {
-    const vendedor = { email: "vale@cadit.test", userEmail: null, archived: false };
-    expect(destinatariosDeVenta({ ...admin, enabled: false }, vendedor)).toBeNull();
-    expect(destinatariosDeVenta({ ...admin, mailbox: null }, vendedor)).toBeNull();
-    expect(destinatariosDeVenta(null, vendedor)).toBeNull();
+  it("no depende de que Administración esté configurada o apagada", () => {
+    // La función ya ni recibe el área: su configuración no puede cambiar el resultado.
+    expect(destinatariosDeVenta.length).toBe(1);
   });
 });
 
@@ -400,7 +391,7 @@ describe("armarAvisoInscripcion", () => {
 
   it("asunto con alumno, curso y cohorte", () => {
     expect(armarAvisoInscripcion(datos).subject).toBe(
-      "[Administración] Nueva inscripción: Ana <Pérez> · Revit Arquitectura — Octubre"
+      "Nueva inscripción: Ana <Pérez> · Revit Arquitectura — Octubre"
     );
   });
 

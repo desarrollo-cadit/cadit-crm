@@ -321,6 +321,16 @@ export function agruparPorEmpresa(filas: readonly FilaFacturacion[]): BloqueDeFa
 }
 
 /**
+ * 2026-12-03 — ¿Se ven los alumnos de un bloque de empresa? Van PLEGADOS (acordeón)
+ * y se abren a pedido, para que la tabla no se llene de filas cuando una
+ * empresa tiene muchos alumnos en el grupo. Con una búsqueda activa se muestran
+ * abiertos, para no esconder lo que se buscó.
+ */
+export function alumnosDelBloqueVisibles(clave: string, abiertos: ReadonlySet<string>, busqueda: string): boolean {
+  return busqueda.trim() !== "" || abiertos.has(clave);
+}
+
+/**
  * El número de factura que comparten todos los miembros de un bloque, o `null`
  * si hay más de uno distinto (o ninguno). Sirve para precargar el campo único.
  */

@@ -39,6 +39,7 @@ import {
 import {
   MAX_NUMERO,
   agruparPorEmpresa,
+  alumnosDelBloqueVisibles,
   contadoresDeFacturacion,
   emisoraComun,
   facturaComun,
@@ -152,6 +153,8 @@ export function FacturacionClient({
   const [guardando, setGuardando] = useState<Record<string, boolean>>({});
   /** Las ventas con el seguimiento de pagos abierto (por id de inscripción). */
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
+  /** Los bloques de empresa con sus alumnos desplegados (por clave de bloque); arrancan plegados. */
+  const [gruposAbiertos, setGruposAbiertos] = useState<Set<string>>(new Set());
   /** El bloque de empresa que se está pasando a una sola venta (diálogo abierto). */
   const [pasando, setPasando] = useState<Extract<BloqueDeFacturacion, { tipo: "empresa" }> | null>(null);
   /** Lo que se está escribiendo en la factura única de cada empresa, por clave de bloque. */
@@ -191,6 +194,15 @@ export function FacturacionClient({
       const n = new Set(a);
       if (n.has(id)) n.delete(id);
       else n.add(id);
+      return n;
+    });
+  }
+
+  function alternarGrupo(clave: string) {
+    setGruposAbiertos((a) => {
+      const n = new Set(a);
+      if (n.has(clave)) n.delete(clave);
+      else n.add(clave);
       return n;
     });
   }
@@ -710,6 +722,7 @@ export function FacturacionClient({
     const pactado = b.filas.reduce((s, f) => s + (f.amount ?? 0), 0);
     const pagado = b.filas.reduce((s, f) => s + f.cobro.pagado, 0);
     const distintos = new Set(b.filas.map((f) => f.invoiceNumber)).size > 1;
+    const alumnosVisibles = alumnosDelBloqueVisibles(b.clave, gruposAbiertos, busqueda);
     return (
       <TableRow className="bg-subtle hover:bg-subtle">
         <TableCell colSpan={COLUMNAS - 1} className="text-sm">
@@ -718,7 +731,16 @@ export function FacturacionClient({
           </span>
           <span className="text-muted-foreground">
             {" "}
-            · {b.filas.length} alumnos en este grupo
+            ·{" "}
+            <button
+              type="button"
+              className="inline-flex items-center gap-0.5 underline hover:text-foreground"
+              aria-expanded={alumnosVisibles}
+              onClick={() => alternarGrupo(b.clave)}
+            >
+              {alumnosVisibles ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+              {b.filas.length} alumnos en este grupo
+            </button>
             {b.venta ? (
               <>
                 {" "}
@@ -1125,9 +1147,10 @@ export function FacturacionClient({
                           </TableCell>
                         </TableRow>
                       )}
-                      {b.filas.map((f) => (
-                        <Fragment key={f.enrollmentId}>{renderVenta(f, true, b.venta !== null)}</Fragment>
-                      ))}
+                      {alumnosDelBloqueVisibles(b.clave, gruposAbiertos, busqueda) &&
+                        b.filas.map((f) => (
+                          <Fragment key={f.enrollmentId}>{renderVenta(f, true, b.venta !== null)}</Fragment>
+                        ))}
                     </Fragment>
                   )
                 )}

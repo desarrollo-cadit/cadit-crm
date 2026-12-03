@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Info, Target } from "lucide-react";
+import { Target } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useCssVar } from "@/components/use-css-var";
 import { FUENTE_DE_MONEDA } from "@/lib/fx-tasas";
 import { formatAmount } from "@/lib/money";
@@ -56,13 +55,18 @@ export function ObjetivoFacturacionPanel({ puedeConfigurar }: { puedeConfigurar:
 
   const tick = { fontSize: 11, fill: colorObjetivo };
 
+  // Sin objetivo para el año en curso el inicio no muestra nada: ni un aviso ni
+  // una tarjeta vacía. Tampoco mientras carga (evita un bloque que aparece y
+  // desaparece). El objetivo se carga en Configuración → Objetivo de facturación.
+  if (!error && (!data || data.objetivo === null)) return null;
+
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4" aria-label="Objetivo de facturación" aria-busy={!data && !error}>
+    <section className="space-y-3 rounded-lg border bg-card p-4" aria-label="Objetivo de facturación">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="flex items-center gap-2 text-sm font-semibold">
             <Target className="h-4 w-4" aria-hidden />
-            Objetivo de facturación {data?.year ?? ""}
+            Objetivo de facturación {data?.year}
           </h3>
           <p className="text-xs text-muted-foreground">
             Lo facturado en cursos, acumulado mes a mes y en dólares, contra el ritmo esperado del objetivo.
@@ -76,7 +80,6 @@ export function ObjetivoFacturacionPanel({ puedeConfigurar }: { puedeConfigurar:
       </header>
 
       {error && <p className="text-sm text-danger">{error}</p>}
-      {!data && !error && <Skeleton className="h-56 w-full" />}
 
       {data && (
         <>
@@ -112,20 +115,6 @@ export function ObjetivoFacturacionPanel({ puedeConfigurar }: { puedeConfigurar:
               </>
             )}
           </dl>
-
-          {data.objetivo === null && (
-            <p className="flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              <span>
-                Todavía no hay un objetivo cargado para {data.year}: se muestra solo lo facturado.{" "}
-                {puedeConfigurar && (
-                  <Link href="/settings/objetivos" className="font-medium text-brand-text hover:underline">
-                    Cargar el objetivo
-                  </Link>
-                )}
-              </span>
-            </p>
-          )}
 
           <div
             className="h-60"

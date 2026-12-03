@@ -2,7 +2,6 @@ import { CURRENCIES, type Currency } from "@/lib/db/schema";
 import type { CourseKind } from "@/lib/course-kind";
 import { wallClockInZone } from "@/lib/schedule-time";
 import {
-  destinatariosDeArea,
   diaCorto,
   documento,
   e,
@@ -21,8 +20,8 @@ import {
  * Tres avisos a **Administración**, sobre el mismo registro e idempotencia
  * que los de 039 (`staff_notice`):
  *
- *  - `inscripcion_nueva` → al crearse una VENTA, para facturarla. Con copia al
- *    vendedor de esa venta.
+ *  - `inscripcion_nueva` → al crearse una VENTA. Desde 2026-12-03 va SOLO al
+ *    vendedor de esa venta: Administración ya no lo recibe.
  *  - `pago_registrado` → al registrarse un pago.
  *  - `morosidad_semanal` → los lunes (hora de la academia), las cuotas
  *    vencidas e impagas.
@@ -94,21 +93,16 @@ export function correoDelVendedor(v: VendedorParaAviso | null): string | null {
 }
 
 /**
- * Administración (casilla + copias) y, en copia, el vendedor de la venta.
- * Sin Administración (apagada o sin casilla) el aviso se OMITE entero: no se
- * le manda solo al vendedor un correo que es para facturar.
+ * A quién va el aviso de una inscripción nueva: SOLO al vendedor de la venta.
+ *
+ * 2026-12-03 (decisión del dueño) — Administración ya no recibe este correo (ni
+ * su casilla ni sus copias); antes iba a Administración con el vendedor en
+ * copia. Sin vendedor, archivado o sin correo no hay a quién mandárselo: el
+ * aviso se omite. Los avisos de pago y de morosidad siguen yendo a Administración.
  */
-export function destinatariosDeVenta(
-  area: { enabled: boolean; mailbox: string | null; ccEmails: string[] } | null,
-  vendedor: VendedorParaAviso | null
-): Destinatarios | null {
-  const base = destinatariosDeArea(area);
-  if (!base) return null;
+export function destinatariosDeVenta(vendedor: VendedorParaAviso | null): Destinatarios | null {
   const correo = correoDelVendedor(vendedor);
-  if (!correo) return base;
-  const vistos = new Set([...base.to, ...base.cc].map((x) => x.toLowerCase()));
-  if (vistos.has(correo.toLowerCase())) return base;
-  return { to: base.to, cc: [...base.cc, correo] };
+  return correo ? { to: [correo], cc: [] } : null;
 }
 
 /* ============================================================
@@ -340,7 +334,7 @@ function condicionDePago(emp: EmpresaParaFacturar): string {
 /** El aviso de una venta nueva: lo que Administración necesita para facturarla. */
 export function armarAvisoInscripcion(d: DatosAvisoInscripcion): { subject: string; html: string } {
   const titulo = nombreDeCohorte(d.curso, d.cohorte);
-  const subject = `[Administración] Nueva inscripción: ${d.alumno.nombre} · ${titulo}`;
+  const subject = `Nueva inscripción: ${d.alumno.nombre} · ${titulo}`;
   const factura = d.invoiceNumber?.trim();
 
   const venta = [
