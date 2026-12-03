@@ -30,6 +30,7 @@ export type ReglaDeTarea =
   | "grabaciones"
   | "confirmar"
   | "facturar"
+  | "cobros"
   | "leads"
   | "recordatorios"
   | "prorrogas"
@@ -109,6 +110,16 @@ export const REGLAS_DE_TAREAS = [
     capacidades: ["cobranza.ver"],
     titulo: "Pendientes de facturar",
     unidad: ["grupo con ventas sin factura", "grupos con ventas sin factura"],
+  },
+  {
+    // 2026-12-03 — Las cuotas de un plan de pagos que están por vencer: quién
+    // debería pagar y hasta qué día. Pide ver la cobranza (el pago se registra
+    // desde Facturación) y `cobranza.avisos`, que es de Administración: Coordinación
+    // ve la cobranza pero no recibe este aviso.
+    id: "cobros",
+    capacidades: ["cobranza.ver", "cobranza.avisos"],
+    titulo: "Pagos próximos a vencer",
+    unidad: ["pago próximo a vencer", "pagos próximos a vencer"],
   },
   {
     id: "leads",
@@ -442,6 +453,86 @@ export function tareasDeFacturacion(
     urgencia: faltan <= 2 ? "alta" : "media",
     fecha: diaGuardado(v.startDate),
   }));
+}
+
+/* ============================================================ 3b. cobros */
+
+/** Cuántos días hacia adelante se avisa de una cuota por vencer. Lo ya vencido es de Morosidad. */
+export const DIAS_DE_COBRO = 7;
+
+/**
+ * Una cuota de un plan de pagos, ya resuelta por la lectura. El MONTO no viaja:
+ * solo si le queda saldo (`conSaldo`), que es lo que decide si es tarea.
+ */
+export type CuotaParaCobrar = {
+  enrollmentId: string;
+  cohortId: string;
+  /** La empresa (si es una venta de empresa) o el alumno: quien debería pagar. */
+  quien: string;
+  esEmpresa: boolean;
+  /** Tiene número de factura: decide en qué pestaña de Facturación se abre. */
+  facturada: boolean;
+  courseKind: CourseKind | null;
+  /** Número de la cuota y cuántas tiene el plan. */
+  numero: number;
+  cuotasDelPlan: number;
+  /** `installment.due_date`: medianoche UTC del día de vencimiento. */
+  dueDate: Date;
+  /** Pagado menos que el monto de la cuota. */
+  conSaldo: boolean;
+  deBaja: boolean;
+};
+
+const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"] as const;
+
+/** `2026-12-07` → `lun 07/12`. */
+function diaLegible(ymd: string): string {
+  const [, mes, dia] = ymd.split("-");
+  return `${DIAS_CORTOS[new Date(`${ymd}T00:00:00Z`).getUTCDay()]} ${dia}/${mes}`;
+}
+
+function cuandoVenceLaCuota(faltan: number): string {
+  if (faltan === 0) return "hoy";
+  if (faltan === 1) return "mañana";
+  return `en ${faltan} días`;
+}
+
+/**
+ * Los pagos que se acercan: un item por VENTA (la cuota más próxima, con saldo,
+ * que vence de hoy a `DIAS_DE_COBRO` días), con el día máximo en que debería
+ * pagar. Dice cuántas cuotas más entran en la ventana. Sin montos. Una cuota
+ * pagada, de una baja o de un taller no cuenta; una que ya venció es de Morosidad.
+ * Alta si vence en 2 días o menos.
+ */
+export function tareasDeCobros(cuotas: readonly CuotaParaCobrar[], reloj: RelojDeAsistencia): TareaDeHoy[] {
+  const porVenta = new Map<string, { cuota: CuotaParaCobrar; faltan: number; otras: number }>();
+  for (const c of cuotas) {
+    if (c.deBaja || !c.conSaldo || c.courseKind === "taller") continue;
+    const faltan = diasHastaElInicio(c.dueDate, reloj.now, reloj.timeZone);
+    if (faltan === null || faltan < 0 || faltan > DIAS_DE_COBRO) continue;
+    const previa = porVenta.get(c.enrollmentId);
+    if (!previa) {
+      porVenta.set(c.enrollmentId, { cuota: c, faltan, otras: 0 });
+    } else if (faltan < previa.faltan) {
+      porVenta.set(c.enrollmentId, { cuota: c, faltan, otras: previa.otras + 1 });
+    } else {
+      previa.otras += 1;
+    }
+  }
+  return [...porVenta.values()]
+    .sort((a, b) => a.faltan - b.faltan || a.cuota.quien.localeCompare(b.cuota.quien))
+    .map(({ cuota: c, faltan, otras }) => {
+      const dia = diaGuardado(c.dueDate);
+      const mas = otras > 0 ? ` y ${otras} ${otras === 1 ? "cuota más" : "cuotas más"} en los próximos ${DIAS_DE_COBRO} días` : "";
+      return {
+        ruleId: "cobros" as const,
+        titulo: c.quien,
+        detalle: `Debería pagar como máximo el ${diaLegible(dia)} (${cuandoVenceLaCuota(faltan)}) · cuota ${c.numero} de ${c.cuotasDelPlan}${mas}`,
+        href: `/facturacion?tab=${c.facturada ? "facturadas" : "pendientes"}&grupo=${encodeURIComponent(c.cohortId)}`,
+        urgencia: faltan <= 2 ? ("alta" as const) : ("media" as const),
+        fecha: dia,
+      };
+    });
 }
 
 /* ============================================================ 4. leads */

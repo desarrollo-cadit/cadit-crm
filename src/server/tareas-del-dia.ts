@@ -6,12 +6,14 @@ import type { RelojDeAsistencia } from "@/lib/attendance-percentage";
 import { montoDeLaVenta } from "@/lib/facturacion-regla";
 import {
   DIAS_DE_ASISTENCIA,
+  DIAS_DE_COBRO,
   DIAS_DE_LEADS,
   HORAS_PARA_CONTACTAR,
   VENTANA_DE_FACTURACION,
   armarBandeja,
   reglasPermitidas,
   tareasDeAsistencia,
+  tareasDeCobros,
   tareasDeConfirmacion,
   tareasDeFacturacion,
   tareasDeGrabaciones,
@@ -21,6 +23,7 @@ import {
   tareasDeResultadosFinales,
   tareasDeSugerenciasDeZoom,
   type ClaseParaTarea,
+  type CuotaParaCobrar,
   type GrupoDeTareas,
   type ReglaDeTarea,
   type TareaDeHoy,
@@ -64,6 +67,7 @@ export async function tareasDelDia(
     grabaciones: async () => tareasDeGrabaciones(await grabacionesParaResolver(organizationId), reloj),
     confirmar: async () => tareasDeConfirmacion(await gruposPorConfirmar(organizationId, now), reloj),
     facturar: async () => tareasDeFacturacion(await ventasSinFactura(organizationId, now), reloj),
+    cobros: async () => tareasDeCobros(await cuotasPorVencer(organizationId, now), reloj),
     leads: async () => tareasDeLeads(await enviosSinRespuesta(organizationId, now), now),
     recordatorios: async () =>
       tareasDeRecordatorios(
@@ -82,6 +86,104 @@ export async function tareasDelDia(
 
   const tareas = await Promise.all(reglas.map((r) => lectores[r]()));
   return armarBandeja(tareas.flat());
+}
+
+/* ============================================================ cobros */
+
+/**
+ * 2026-12-03 — Las cuotas de los planes de pago que vencen en los próximos
+ * `DIAS_DE_COBRO` días (y las de hoy), con lo que hace falta para decidir si
+ * son tarea: si les queda saldo (pagado < monto, la misma cuenta que `resumenDeCobro`),
+ * cuántas cuotas tiene el plan y a quién se le cobra (la razón social si es una
+ * venta de empresa; si no, el alumno). Sin montos: la regla solo usa si queda saldo.
+ */
+async function cuotasPorVencer(organizationId: string, now: Date): Promise<CuotaParaCobrar[]> {
+  const db = getDb();
+  const i = schema.installment;
+  const e = schema.enrollment;
+  const filas = await db
+    .select({
+      installmentId: i.id,
+      enrollmentId: i.enrollmentId,
+      numero: i.number,
+      monto: i.amount,
+      dueDate: i.dueDate,
+      cohortId: e.cohortId,
+      invoiceNumber: e.invoiceNumber,
+      firstName: schema.contact.firstName,
+      lastName: schema.contact.lastName,
+      archivedAt: schema.contact.archivedAt,
+      courseKind: schema.course.kind,
+      empresa: schema.company.legalName,
+    })
+    .from(i)
+    .innerJoin(e, eq(i.enrollmentId, e.id))
+    .innerJoin(schema.contact, eq(e.contactId, schema.contact.id))
+    .innerJoin(schema.cohort, eq(e.cohortId, schema.cohort.id))
+    .innerJoin(schema.course, eq(schema.cohort.courseId, schema.course.id))
+    .leftJoin(schema.company, eq(e.companyId, schema.company.id))
+    .where(
+      scoped(
+        i.organizationId,
+        organizationId,
+        isNull(i.canceledAt),
+        // Una cuota con saldo que vence de ayer a `DIAS_DE_COBRO` + 1: la regla pura decide el día exacto en la zona de la academia.
+        gte(i.dueDate, new Date(now.getTime() - DIA_MS)),
+        lte(i.dueDate, new Date(now.getTime() + (DIAS_DE_COBRO + 1) * DIA_MS))
+      )
+    );
+  if (filas.length === 0) return [];
+
+  const enrollmentIds = [...new Set(filas.map((f) => f.enrollmentId))];
+  const [pagos, cuotasDelPlan, titulares] = await Promise.all([
+    db
+      .select({ installmentId: schema.payment.installmentId, pagado: sql<number>`coalesce(sum(${schema.payment.amount}), 0)`.mapWith(Number) })
+      .from(schema.payment)
+      .where(
+        scoped(
+          schema.payment.organizationId,
+          organizationId,
+          inArray(schema.payment.installmentId, filas.map((f) => f.installmentId)),
+          isNull(schema.payment.voidedAt)
+        )
+      )
+      .groupBy(schema.payment.installmentId),
+    db
+      .select({ enrollmentId: i.enrollmentId, total: count() })
+      .from(i)
+      .where(scoped(i.organizationId, organizationId, inArray(i.enrollmentId, enrollmentIds), isNull(i.canceledAt)))
+      .groupBy(i.enrollmentId),
+    // Titular de una venta de empresa: alguien (las cubiertas) apunta a ella.
+    db
+      .select({ titularId: e.billingEnrollmentId })
+      .from(e)
+      .where(scoped(e.organizationId, organizationId, inArray(e.billingEnrollmentId, enrollmentIds))),
+  ]);
+  const pagadoPorCuota = new Map(pagos.map((p) => [p.installmentId, p.pagado] as const));
+  const totalDelPlan = new Map(cuotasDelPlan.map((c) => [c.enrollmentId, c.total] as const));
+  const esTitular = new Set(titulares.flatMap((t) => (t.titularId ? [t.titularId] : [])));
+
+  return filas.flatMap((f) => {
+    if (!f.cohortId) return [];
+    const alumno = [f.firstName, f.lastName].filter((x) => x?.trim()).join(" ").trim() || "Sin nombre";
+    const deEmpresa = esTitular.has(f.enrollmentId) && f.empresa !== null;
+    return [
+      {
+        enrollmentId: f.enrollmentId,
+        cohortId: f.cohortId,
+        // Una venta de empresa se cobra a la empresa; si no, al alumno (con su empresa, si la tiene).
+        quien: deEmpresa ? f.empresa! : f.empresa ? `${alumno} (${f.empresa})` : alumno,
+        esEmpresa: deEmpresa,
+        facturada: (f.invoiceNumber ?? "").trim() !== "",
+        courseKind: f.courseKind,
+        numero: f.numero,
+        cuotasDelPlan: totalDelPlan.get(f.enrollmentId) ?? f.numero,
+        dueDate: f.dueDate,
+        conSaldo: (pagadoPorCuota.get(f.installmentId) ?? 0) < f.monto,
+        deBaja: f.archivedAt !== null,
+      },
+    ];
+  });
 }
 
 /* ============================================================ asistencia */

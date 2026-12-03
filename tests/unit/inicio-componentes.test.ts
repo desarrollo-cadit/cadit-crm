@@ -67,6 +67,8 @@ describe("Para resolver", () => {
       grabaciones: "Resolver",
       confirmar: "Confirmar o cancelar",
       facturar: "Ir a facturación",
+      // 2026-12-03 — Pagos próximos a vencer: se resuelve registrando el pago.
+      cobros: "Registrar el pago",
       leads: "Abrir seguimiento",
       recordatorios: "Abrir seguimiento",
       prorrogas: "Aprobar o rechazar",

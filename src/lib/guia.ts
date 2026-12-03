@@ -263,6 +263,11 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
     que: "cargar el objetivo de facturación de cada año (en USD), ver cuánto se lleva facturado y qué cotización oficial se usa, y actualizar las cotizaciones. El gráfico del inicio lo ve quien tiene ver cobranza. Por defecto solo la tiene Dirección: se le puede dar a otro rol desde Roles",
     donde: "/settings/objetivos",
   },
+  // 2026-12-03 — El aviso de pagos próximos a vencer.
+  "cobranza.avisos": {
+    que: "recibir en «Para resolver» del inicio el aviso de los pagos próximos a vencer: las cuotas de un plan que vencen en los próximos 7 días, con quién debería pagar y hasta qué día como máximo. Hace falta además ver cobranza para resolverlo. Por defecto la tienen Administración (que es quien cobra) y Dirección, que tiene todas",
+    donde: "/",
+  },
 };
 
 /**

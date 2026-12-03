@@ -148,7 +148,9 @@ describe("SYSTEM_ROLES — la semilla de la fase 4", () => {
     expect(coord?.capabilities).not.toContain("emisoras.editar");
     // 2026-12-03 — ni fijar el objetivo de facturación (`objetivos.editar`), igual.
     expect(coord?.capabilities).not.toContain("objetivos.editar");
-    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(8);
+    // 2026-12-03 — ni recibir el aviso de pagos por vencer (`cobranza.avisos`): es de Administración.
+    expect(coord?.capabilities).not.toContain("cobranza.avisos");
+    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(9);
   });
 
   /**
@@ -385,6 +387,25 @@ describe("2026-12-03 — objetivos.editar", () => {
   });
   it("no se le abre a Soporte por la vía de respaldo del código", () => {
     expect(capabilitiesFor("soporte")).not.toContain("objetivos.editar");
+  });
+});
+
+/**
+ * 2026-12-03 — `cobranza.avisos` (los pagos próximos a vencer en «Para resolver»):
+ * de Administración, que es quien cobra. Dirección la tiene porque tiene todas
+ * las capacidades; Coordinación, Soporte y Ventas no.
+ */
+describe("2026-12-03 — cobranza.avisos", () => {
+  const byKey = (k: string) => SYSTEM_ROLES.find((r) => r.key === k)!;
+  it("Administración y Dirección la tienen; los demás no", () => {
+    expect(byKey("administracion").capabilities).toContain("cobranza.avisos");
+    expect(byKey("direccion").capabilities).toContain("cobranza.avisos");
+    for (const key of ["coordinacion", "soporte", "ventas"]) {
+      expect(byKey(key).capabilities, key).not.toContain("cobranza.avisos");
+    }
+  });
+  it("no se le abre a Soporte por la vía de respaldo del código", () => {
+    expect(capabilitiesFor("soporte")).not.toContain("cobranza.avisos");
   });
 });
 

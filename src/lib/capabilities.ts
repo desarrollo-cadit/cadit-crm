@@ -197,6 +197,14 @@ export const CAPABILITIES = [
    * fábrica solo Dirección; el dueño la reparte desde /settings/roles.
    */
   "objetivos.editar",
+  /**
+   * 2026-12-03 — Recibir en «Para resolver» el aviso de los PAGOS PRÓXIMOS A
+   * VENCER (cuotas de un plan que vencen esta semana: quién debería pagar y hasta
+   * qué día). Es de Administración, que es quien cobra. Ver la cobranza
+   * (`cobranza.ver`) no alcanza: Coordinación la ve y no recibe el aviso.
+   * Dirección la tiene porque tiene todas; el dueño la reparte desde /settings/roles.
+   */
+  "cobranza.avisos",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -300,6 +308,9 @@ const sinEmisoras = (c: Capability) => c !== "emisoras.editar";
 /** 2026-12-03 — El objetivo de facturación lo fija quien dirige; el dueño lo reparte por rol. */
 const sinObjetivos = (c: Capability) => c !== "objetivos.editar";
 
+/** 2026-12-03 — El aviso de pagos por vencer es de Administración (y de Dirección, que las tiene todas). */
+const sinAvisosDeCobro = (c: Capability) => c !== "cobranza.avisos";
+
 /**
  * 2026-10-26 (decisión del dueño) — Coordinación no asigna ni quita
  * licencias: es tarea de soporte. Las sigue viendo en el roster.
@@ -336,8 +347,9 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinImportarHistorial(c) &&
       sinReportes(c) &&
       sinEmisoras(c) &&
-      sinObjetivos(c)
-  ),
+      sinObjetivos(c) &&
+      sinAvisosDeCobro(c)
+    ),
 };
 
 /**
@@ -382,8 +394,9 @@ export const SYSTEM_ROLES: readonly {
         sinImportarHistorial(c) &&
         sinGestionarLicencias(c) &&
         sinEmisoras(c) &&
-        sinObjetivos(c)
-    ),
+        sinObjetivos(c) &&
+        sinAvisosDeCobro(c)
+      ),
   },
   {
     key: "soporte",
@@ -402,8 +415,9 @@ export const SYSTEM_ROLES: readonly {
         sinImportarHistorial(c) &&
         sinReportes(c) &&
         sinEmisoras(c) &&
-        sinObjetivos(c)
-    ),
+        sinObjetivos(c) &&
+        sinAvisosDeCobro(c)
+      ),
   },
   /**
    * 026 (FR-001) — Administración: 4 de las 17, y cada exclusión tiene motivo.
@@ -454,6 +468,8 @@ export const SYSTEM_ROLES: readonly {
       "inscripciones.seguimiento",
       // 042 — Registra el número de factura y de recibo; no toca montos ni pagos.
       "facturacion.editar",
+      // 2026-12-03 — Recibe el aviso de los pagos próximos a vencer: es quien cobra.
+      "cobranza.avisos",
     ],
   },
   /**

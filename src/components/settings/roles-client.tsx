@@ -69,6 +69,7 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "reportes.ver": "Ver los reportes del inicio",
   "emisoras.editar": "Configurar «Nuestras empresas» (las que emiten facturas)",
   "objetivos.editar": "Fijar el objetivo de facturación anual",
+  "cobranza.avisos": "Recibir el aviso de pagos próximos a vencer (Para resolver)",
 };
 
 /**

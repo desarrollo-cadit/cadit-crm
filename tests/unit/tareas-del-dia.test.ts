@@ -37,6 +37,8 @@ describe("reglasPermitidas — cada regla pide SU capacidad", () => {
       ["grabaciones", ["grabaciones.gestionar"]],
       ["confirmar", ["cohortes.confirmar"]],
       ["facturar", ["cobranza.ver"]],
+      // 2026-12-03 — las cuotas de un plan que están por vencer.
+      ["cobros", ["cobranza.ver", "cobranza.avisos"]],
       ["leads", ["inscripciones.seguimiento"]],
       // 0101 — recordatorios de seguimiento vencidos o de hoy.
       ["recordatorios", ["inscripciones.seguimiento"]],

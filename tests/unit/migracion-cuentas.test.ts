@@ -46,6 +46,8 @@ const POSTERIORES: readonly Capability[] = [
   "emisoras.editar",
   // 2026-12-03 — `objetivos.editar`: nació después y es solo de dirección.
   "objetivos.editar",
+  // 2026-12-03 — `cobranza.avisos`: nació después; administración (y dirección, que tiene todas).
+  "cobranza.avisos",
 ];
 const deEntonces = (caps: readonly Capability[]) =>
   caps.filter((c) => !POSTERIORES.includes(c));

@@ -80,6 +80,8 @@ const GRANTS = [
   migracion("0106_emisoras_editar.sql"),
   // 2026-12-03 — `objetivos.editar` (dirección; y los roles propios con `configuracion.editar`).
   migracion("0107_objetivo_de_facturacion.sql"),
+  // 2026-12-03 — `cobranza.avisos` (dirección y administración).
+  migracion("0108_cobranza_avisos.sql"),
 ].join("\n");
 
 /**
