@@ -16,7 +16,10 @@ export function SettingsNav({ capabilities }: { capabilities: readonly string[] 
   const pathname = usePathname();
   const tabs = SETTINGS_TABS.filter((t) => capabilities.includes(t.capability));
   return (
-    <nav className="w-44 shrink-0 space-y-1 border-r p-3">
+    // 2026-12-03 — Con tantas pestañas la barra tiene su PROPIO scroll: el
+    // alto lo acota el contenedor del layout (`min-h-0 flex-1`) y la página de
+    // al lado sigue scrolleando por separado.
+    <nav aria-label="Configuración" className="w-44 shrink-0 space-y-1 overflow-y-auto overscroll-contain border-r p-3">
       {tabs.map((t) => (
         <Link
           key={t.href}
