@@ -81,7 +81,7 @@ export function CostsClient({ cohortId, canEdit, esModulo = false }: { cohortId:
         <div>
           <h2 className="font-semibold">Costos del grupo</h2>
           <p className="text-sm text-muted-foreground">
-            Lo que cuesta dictar este grupo —el profesor y su factura, el material, la plataforma…— frente a lo cobrado.
+            Costos de dictar este grupo (profesor y su factura, material, plataformas, alquiler, publicidad y otros), comparados con lo cobrado.
           </p>
         </div>
         {canEdit && (
@@ -94,8 +94,8 @@ export function CostsClient({ cohortId, canEdit, esModulo = false }: { cohortId:
 
       {esModulo ? (
         <p className="rounded-lg border border-dashed px-4 py-3 text-sm text-muted-foreground">
-          Este grupo es un módulo de una especialización: los cobros se registran en la especialización, así que acá solo se
-          cargan los costos del módulo y no se calcula el resultado.
+          Este grupo es un módulo de una especialización: los cobros se registran en la especialización. Aquí se registran los
+          costos del módulo, sin cálculo de resultado.
         </p>
       ) : (
         <Resumen resumen={datos.resumen} />
@@ -103,8 +103,8 @@ export function CostsClient({ cohortId, canEdit, esModulo = false }: { cohortId:
 
       {datos.costos.length === 0 ? (
         <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-          Todavía no hay costos cargados para este grupo.
-          {canEdit && " Empezá por el del profesor y la factura que nos emitió."}
+          Todavía no hay costos registrados para este grupo.
+          {canEdit && " Puede comenzar por el costo del profesor y la factura que emitió."}
         </p>
       ) : (
         <div className="overflow-hidden rounded-lg border bg-card">
@@ -321,7 +321,7 @@ function CostoDialog({
         {costo ? "Editar el costo" : "Agregar un costo"}
       </h3>
       <p className="mb-4 text-xs text-muted-foreground">
-        Cargá lo que nos cuesta este grupo y, si hay, la factura que nos emitió el proveedor.
+        Registrá el costo de este grupo y, si corresponde, la factura emitida por el proveedor.
       </p>
 
       <div className="space-y-3">
@@ -363,7 +363,7 @@ function CostoDialog({
         )}
 
         <div className="space-y-1.5">
-          <Label htmlFor="costo-proveedor">Quién nos factura</Label>
+          <Label htmlFor="costo-proveedor">Proveedor</Label>
           <Input id="costo-proveedor" value={b.supplier} maxLength={160} onChange={(e) => set("supplier", e.target.value)} />
         </div>
 
@@ -409,7 +409,7 @@ function CostoDialog({
         <div className="space-y-1.5">
           <Label htmlFor="costo-pagado">Pagado el</Label>
           <Input id="costo-pagado" type="date" value={b.paidOn} onChange={(e) => set("paidOn", e.target.value)} />
-          <p className="text-xs text-muted-foreground">Dejalo vacío si todavía no se le pagó.</p>
+          <p className="text-xs text-muted-foreground">Dejá este campo vacío si el pago todavía no se realizó.</p>
         </div>
 
         <div className="space-y-1.5">

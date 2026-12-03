@@ -260,7 +260,7 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
   },
   // 2026-12-03 — Objetivo de facturación anual.
   "objetivos.editar": {
-    que: "cargar el objetivo de facturación de cada año (en USD), ver cuánto se lleva facturado y qué cotización oficial se usa, y actualizar las cotizaciones. El gráfico del inicio lo ve quien tiene ver cobranza. Por defecto solo la tiene Dirección: se le puede dar a otro rol desde Roles",
+    que: "registrar el objetivo de facturación de cada año (en USD), consultar el monto facturado y la cotización oficial utilizada, y actualizar las cotizaciones. El gráfico del inicio lo ve quien tiene ver cobranza. Por defecto solo la tiene Dirección: se le puede dar a otro rol desde Roles",
     donde: "/settings/objetivos",
   },
   // 2026-12-03 — El aviso de pagos próximos a vencer.
@@ -270,11 +270,11 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
   },
   // 2026-12-03 — Costos de un grupo.
   "costos.ver": {
-    que: "ver la pestaña «Costos» de un grupo: lo que cuesta dictarlo (el profesor y su factura, el material, la plataforma…) frente a lo cobrado, con el resultado por moneda. Es lo que la academia le paga a otros, por eso por defecto la tienen solo Dirección y Administración",
+    que: "ver la pestaña «Costos» de un grupo: lo que cuesta dictarlo (el profesor y su factura, el material, la plataforma…) frente a lo cobrado, con el resultado por moneda. Corresponde a pagos de la academia a terceros, por eso por defecto la tienen solo Dirección y Administración",
     donde: "/academico",
   },
   "costos.editar": {
-    que: "cargar, corregir y borrar los costos de un grupo, con la factura que emitió cada proveedor. Hace falta además poder verlos. Por defecto la tienen Dirección y Administración: se le puede dar a otro rol desde Roles",
+    que: "registrar, corregir y borrar los costos de un grupo, con la factura emitida por cada proveedor. Hace falta además poder verlos. Por defecto la tienen Dirección y Administración: se le puede dar a otro rol desde Roles",
     donde: "/academico",
   },
 };

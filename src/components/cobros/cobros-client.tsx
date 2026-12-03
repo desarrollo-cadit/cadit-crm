@@ -136,8 +136,7 @@ export function CobrosClient({
             Cobros
           </h1>
           <p className="text-sm text-muted-foreground">
-            Quién pagó de verdad: lo pactado, lo cobrado y el saldo de cada venta. Facturar es el documento; cobrar es que la
-            plata entró, y se ve acá.
+            Seguimiento de los cobros de cada venta: monto acordado, monto cobrado y saldo. La factura se gestiona en Facturación.
           </p>
         </div>
         <Segmentado<FiltroDeEstado>
@@ -405,10 +404,11 @@ function CobroTotalDialog({ fila, onClose, onSaved }: { fila: FilaDeCobro; onClo
         <span className="font-medium">{fila.quien}</span> · {fila.cohorte ? `${fila.curso} — ${fila.cohorte}` : fila.curso}
       </p>
       <p className="mb-4 text-xs text-muted-foreground">
-        Se registra el cobro de <strong className="text-foreground">{dinero(fila.saldo, fila.currency)}</strong>, todo lo que falta.
+        Se registra el cobro de <strong className="text-foreground">{dinero(fila.saldo, fila.currency)}</strong>, que corresponde al
+        saldo completo de la venta.
         {fila.cuotas.total > 0
-          ? " Se aplica a las cuotas que faltan, de la más próxima a la última, y el plan queda cerrado."
-          : " Como no hay plan de cuotas, queda como un pago a cuenta por todo el saldo."}
+          ? " Se aplica a las cuotas pendientes, desde la más próxima hasta la última, y el plan de cuotas queda cerrado."
+          : " Como la venta no tiene plan de cuotas, se registra como un pago a cuenta por el saldo total."}
       </p>
 
       <div className="space-y-3">

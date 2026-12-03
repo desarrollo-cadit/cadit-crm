@@ -145,9 +145,9 @@ export function ObjetivosClient() {
         <CardHeader>
           <CardTitle>Objetivo de facturación del año</CardTitle>
           <CardDescription>
-            Es el monto en dólares que querés facturar en cursos durante el año. El avance se calcula solo con lo
-            facturado: cada factura se pasa a dólares con la cotización oficial de su fecha de factura. Se muestra en el
-            inicio, contra el ritmo esperado mes a mes.
+            Monto anual en dólares que se espera facturar en cursos. El avance se calcula automáticamente con lo facturado:
+            cada factura se convierte a dólares con la cotización oficial de su fecha de emisión. Se muestra en el inicio,
+            comparado con el ritmo esperado mes a mes.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -183,11 +183,11 @@ export function ObjetivosClient() {
           <p className="text-sm text-destructive">No pudimos cargar los objetivos. Podés recargar la página en un momento.</p>
         )}
         {datos && datos.objetivos.length === 0 && (
-          <p className="text-sm text-muted-foreground">Todavía no hay objetivos. Cargá el del año en curso arriba.</p>
+          <p className="text-sm text-muted-foreground">Todavía no hay objetivos cargados. Podés registrar el del año en curso en el formulario de arriba.</p>
         )}
         {datos && !datos.puedeVerAvance && datos.objetivos.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            Tu rol no incluye ver cobranza: se muestran los objetivos, pero no cuánto se lleva facturado.
+            Tu rol no incluye la consulta de cobranza: se muestran los objetivos, pero no el monto facturado.
           </p>
         )}
         {datos?.objetivos.map((o) => (
@@ -207,9 +207,10 @@ export function ObjetivosClient() {
         <CardHeader>
           <CardTitle>Cotizaciones oficiales</CardTitle>
           <CardDescription>
-            Unidades de moneda local por 1 USD: el peso uruguayo del Banco Central del Uruguay y el guaraní del Banco Central
-            del Paraguay, por Frankfurter. Se actualizan solas cada 12 horas y quedan guardadas: si la fuente no responde se
-            usa la última. Cada banco publica con un día hábil de atraso.
+            Unidades de moneda local por cada dólar: el peso uruguayo según el Banco Central del Uruguay y el guaraní según
+            el Banco Central del Paraguay, obtenidas a través de Frankfurter. Se actualizan automáticamente cada 12 horas y
+            quedan guardadas: si la fuente no responde, se utiliza la última disponible. Cada banco publica con un día hábil
+            de demora.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">

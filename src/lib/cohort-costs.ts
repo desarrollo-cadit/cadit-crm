@@ -66,7 +66,7 @@ export const costoSchema = z
   })
   .superRefine((c, ctx) => {
     if (c.category === "otro" && !c.detail) {
-      ctx.addIssue({ code: "custom", path: ["detail"], message: "En «Otro» escribí qué es el costo." });
+      ctx.addIssue({ code: "custom", path: ["detail"], message: "En «Otro» hay que indicar de qué costo se trata." });
     }
   })
   .transform((c) => ({ ...c, teacherId: c.category === "profesor" ? (c.teacherId ?? null) : null }));

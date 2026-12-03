@@ -228,25 +228,25 @@ function CotizacionesUsadas({ data }: { data: ProgresoConAvisos }) {
       ) : (
         <p>
           <span className="font-medium text-foreground">Todavía no hay cotizaciones guardadas.</span> Las facturas en pesos no
-          se pueden pasar a dólares hasta que se actualicen.
+          se pueden convertir a dólares hasta que se actualicen.
         </p>
       )}
       {data.cotizacionesAtrasadas.length > 0 && (
         <p className="text-warning">
-          La cotización de {data.cotizacionesAtrasadas.join(" y ")} tiene más de una semana: puede que la fuente no esté
-          respondiendo.
+          La cotización de {data.cotizacionesAtrasadas.join(" y ")} tiene más de una semana: es posible que la fuente no esté
+          disponible.
         </p>
       )}
       {data.sinCotizacion > 0 && (
         <p className="text-warning">
           {data.sinCotizacion === 1 ? "1 factura no se cuenta" : `${data.sinCotizacion} facturas no se cuentan`} porque no hay
-          cotización para pasarla a dólares.
+          cotización para convertirla a dólares.
         </p>
       )}
       {data.sinFecha > 0 && (
         <p>
           {data.sinFecha === 1 ? "1 factura no se cuenta" : `${data.sinFecha} facturas no se cuentan`} porque no tienen fecha de
-          factura (ni de registro): no se pueden ubicar en un año.
+          factura ni de registro: no se pueden asignar a un año.
         </p>
       )}
     </div>
