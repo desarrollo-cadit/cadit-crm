@@ -258,6 +258,11 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
     que: "ver y editar «Nuestras empresas»: las razones sociales propias que emiten las facturas (alta, edición, archivar y reactivar). Hace falta para poder elegir quién emite al cargar una factura. Por defecto solo la tiene Dirección: se le puede dar a otro rol desde Roles",
     donde: "/settings/empresas-emisoras",
   },
+  // 2026-12-03 — Objetivo de facturación anual.
+  "objetivos.editar": {
+    que: "cargar el objetivo de facturación de cada año (en USD), ver cuánto se lleva facturado y qué cotización oficial se usa, y actualizar las cotizaciones. El gráfico del inicio lo ve quien tiene ver cobranza. Por defecto solo la tiene Dirección: se le puede dar a otro rol desde Roles",
+    donde: "/settings/objetivos",
+  },
 };
 
 /**
@@ -297,7 +302,7 @@ export const GRUPOS_CAPACIDADES: readonly {
   { titulo: "Conversaciones", incluye: (c) => c.startsWith("inbox.") },
   // 046 US6 — importar el historial es una operación de la plataforma.
   // 046 US8 — los reportes también van con la plataforma.
-  { titulo: "Plataforma", incluye: (c) => /^(configuracion|accesos|alumnos|areas|historial|reportes|emisoras)\./.test(c) },
+  { titulo: "Plataforma", incluye: (c) => /^(configuracion|accesos|alumnos|areas|historial|reportes|emisoras|objetivos)\./.test(c) },
 ];
 
 /**

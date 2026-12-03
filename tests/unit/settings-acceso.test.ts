@@ -162,3 +162,14 @@ describe("2026-12-03 — Nuestras empresas en Configuración", () => {
     expect(primerDestinoDeSettings(["configuracion.editar"])).not.toBe("/settings/empresas-emisoras");
   });
 });
+
+/** 2026-12-03 — Objetivo de facturación, con su propia capacidad. */
+describe("2026-12-03 — Objetivo de facturación en Configuración", () => {
+  it("con solo `objetivos.editar` entra a Objetivo de facturación", () => {
+    expect(primerDestinoDeSettings(["objetivos.editar"])).toBe("/settings/objetivos");
+  });
+
+  it("`configuracion.editar` no abre esa pestaña", () => {
+    expect(primerDestinoDeSettings(["configuracion.editar"])).not.toBe("/settings/objetivos");
+  });
+});

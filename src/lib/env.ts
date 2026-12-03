@@ -94,6 +94,15 @@ const envSchema = z.object({
    */
   ZOOM_SYNC_INTERVAL_MIN: z.coerce.number().int().min(0).default(0),
   /**
+   * 2026-12-03 (constitución 1.11.0) — Cotizaciones oficiales (BCU para UYU, BCP
+   * para PYG) para el objetivo de facturación en USD, por Frankfurter. Sin
+   * clave ni cuenta, así que a diferencia de Zoom viene ENCENDIDA: cada 12 h
+   * (720) trae lo nuevo y lo guarda. 0 la apaga (queda el botón de Configuración).
+   */
+  FX_SYNC_INTERVAL_MIN: z.coerce.number().int().min(0).default(720),
+  /** Una instancia propia de Frankfurter (autoalojada) en vez de la pública. */
+  FX_API_BASE_URL: z.string().url().optional(),
+  /**
    * 033 (FR-020) — Minutos entre pasadas del recordatorio de talleres por
    * WhatsApp (el día anterior, a los confirmados); 0 lo apaga. Default 0: se
    * enciende a propósito (p. ej. 15) cuando las plantillas están aprobadas.

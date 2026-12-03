@@ -12,6 +12,7 @@ export async function register(): Promise<void> {
     const {
       cleanupOrphanRuns,
       startAssessmentRemindersOnBoot,
+      startFxSyncOnBoot,
       startMarketingOnBoot,
       startPushClassRemindersOnBoot,
       startStaffNoticesOnBoot,
@@ -27,5 +28,6 @@ export async function register(): Promise<void> {
     await startAssessmentRemindersOnBoot();
     await startPushClassRemindersOnBoot();
     await startMarketingOnBoot();
+    await startFxSyncOnBoot();
   }
 }

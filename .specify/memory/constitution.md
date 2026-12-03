@@ -1,7 +1,32 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Versión: 1.9.0 → 1.10.0
+Versión: 1.10.0 → 1.11.0
+
+Cambios (1.11.0, 2026-12-03, aprobada por el dueño para el objetivo de
+facturación en USD):
+  - Principio II, nuevo ítem: cotizaciones oficiales de moneda (Frankfurter).
+    La instancia lee, para convertir a USD las facturas en UYU y PYG, la
+    cotización oficial del Banco Central del Uruguay (BCU) y del Banco Central
+    del Paraguay (BCP) por la API pública de Frankfurter. Condiciones (a)–(g):
+    (a) tras UN solo adaptador, `src/lib/fx` (ninguna URL ni `fetch` a
+    Frankfurter fuera de él; lo fija un test); (b) solo lectura y sin
+    credenciales: manda únicamente la moneda y las fechas, jamás datos de la
+    organización, de personas ni montos; (c) lo traído se GUARDA (`fx_rate`) y
+    manda sobre la fuente: si Frankfurter cae se usa la última cotización
+    guardada y la pantalla dice de qué día es; (d) una cotización fuera de un
+    rango verosímil se descarta; (e) la pantalla del objetivo muestra siempre qué
+    cotización usa, de qué banco y de qué día; (f) es OPCIONAL: sin objetivo
+    cargado no se llama a nadie, y `FX_API_BASE_URL` permite una instancia propia
+    de Frankfurter; (g) los tests y entornos de prueba JAMÁS llaman a Frankfurter
+    real.
+  Bump: MINOR — nueva dependencia externa opcional de solo lectura, mismo patrón
+  que Zoom, Vimeo y Web Push.
+
+Plantillas dependientes: plan/spec/tasks — ✅ compatibles. CLAUDE.md — ✅
+viñeta de Soberanía actualizada en el mismo cambio.
+
+Versión anterior: 1.9.0 → 1.10.0
 
 Cambios (1.10.0, 2026-11-05, propuesta para el aviso push del portal del
 alumno; PENDIENTE DE RATIFICAR por el dueño):
@@ -296,6 +321,15 @@ dependencias externas en runtime es CERRADA:
   y destino dentro de la app), nunca notas ni montos; (e) un fallo del envío
   jamás deshace la acción que lo disparó; (f) los tests JAMÁS llaman a un
   servicio de push real.
+- **Cotizaciones oficiales (desde 1.11.0)**: para medir el objetivo de
+  facturación en USD, la instancia lee la cotización oficial del BCU (UYU) y del
+  BCP (PYG) por la API pública de Frankfurter. Condiciones: (a) tras UN solo
+  adaptador, `src/lib/fx`; (b) solo lectura y sin credenciales: manda la moneda
+  y las fechas, nunca datos propios; (c) lo traído se guarda y manda sobre la
+  fuente —si cae, se usa la última cotización guardada—; (d) lo absurdo se
+  descarta; (e) la pantalla dice qué cotización usa, de qué banco y de qué día;
+  (f) OPCIONAL, con `FX_API_BASE_URL` para una instancia propia; (g) los tests
+  JAMÁS llaman a Frankfurter real.
 - **PROHIBIDO en v1**: almacenamiento de objetos externo (S3/R2), Stripe u otro
   billing, y servicios de Google. Cualquier feature que los requiera queda fuera
   del alcance de v1.
@@ -310,7 +344,7 @@ dependencias externas en runtime es CERRADA:
   (cliente Graph API propio; adaptador LLM; adaptador `src/lib/m365`;
   adaptador `src/lib/zoom`; componente único del reproductor de Vimeo;
   componente único del reproductor de grabaciones de Zoom; adaptador
-  `src/lib/push`) para
+  `src/lib/push`; adaptador `src/lib/fx`) para
   no acoplar el dominio a ellas.
 
 **Rationale**: El producto se regala para que agencias lo desplieguen en VPS de
@@ -503,4 +537,4 @@ práctica, convención o preferencia; ante un conflicto, gana la constitución.
 - **Propagación**: al enmendar la constitución se revisan y, si procede, se actualizan
   las plantillas dependientes (plan, spec, tasks).
 
-**Version**: 1.10.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-11-05
+**Version**: 1.11.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-12-03

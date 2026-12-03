@@ -81,6 +81,9 @@ const prefixes = {
   issuingCompany: "emi",
   // Promociones con vigencia (descuento sobre el precio de lista + popup de la web).
   promotion: "promo",
+  // Cotización oficial de una moneda local contra el USD, y el objetivo anual de facturación.
+  fxRate: "fxr",
+  billingGoal: "bgo",
   // 2026-10-07 — el registro de actividad (hoy: ingresos al portal).
   activityLog: "act",
   // 029 — agente por áreas: configuración, caso derivado y cada correo del caso.

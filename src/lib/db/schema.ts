@@ -903,6 +903,60 @@ export const seller = pgTable(
 );
 
 /**
+ * 2026-12-03 — Cotización oficial de una moneda local contra el USD, de un día:
+ * `rate` = unidades de moneda local por 1 USD (UYU: BCU; PYG: BCP). Se trae de
+ * Frankfurter por `src/lib/fx` y se GUARDA: el objetivo de facturación convierte
+ * cada factura con la cotización de su fecha y la pantalla dice de qué día es.
+ * Una por (organización, moneda, día); lo ya guardado no se pisa.
+ */
+export const fxRate = pgTable(
+  "fx_rate",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    currency: text("currency", { enum: ["UYU", "PYG"] }).notNull(),
+    /** El día de la cotización (`AAAA-MM-DD`), el que publica el banco central. */
+    rateDate: date("rate_date", { mode: "string" }).notNull(),
+    rate: numeric("rate", { precision: 18, scale: 6 }).notNull(),
+    source: text("source", { enum: ["bcu", "bcp"] }).notNull(),
+    fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("fx_rate_org_currency_date_uq").on(t.organizationId, t.currency, t.rateDate),
+    index("fx_rate_org_idx").on(t.organizationId),
+    check("fx_rate_positive", sql`${t.rate} > 0`),
+  ]
+);
+
+/**
+ * 2026-12-03 — Objetivo de facturación ANUAL de cursos, en USD (centésimos).
+ * Uno por organización y año. El avance NO se guarda: se calcula al leer con lo
+ * facturado (`src/lib/objetivo-facturacion.ts`), así nunca queda desactualizado.
+ */
+export const billingGoal = pgTable(
+  "billing_goal",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    year: integer("year").notNull(),
+    /** Centésimos de USD. */
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    updatedBy: text("updated_by"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("billing_goal_org_year_uq").on(t.organizationId, t.year),
+    check("billing_goal_year_range", sql`${t.year} between 2000 and 2100`),
+    check("billing_goal_amount_positive", sql`${t.amount} > 0`),
+  ]
+);
+
+/**
  * Nuestras empresas: las razones sociales PROPIAS del negocio que emiten
  * facturas (p. ej. una uruguaya y una paraguaya). Es otra cosa que `company`
  * (los clientes a los que se les vende): nunca se mezclan en una misma lista.

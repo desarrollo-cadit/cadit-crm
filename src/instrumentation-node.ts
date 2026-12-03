@@ -150,3 +150,20 @@ export async function startMarketingOnBoot(): Promise<void> {
     console.error("[boot] campañas de marketing no arrancaron:", err instanceof Error ? err.name : "error");
   }
 }
+
+/**
+ * 2026-12-03 (constitución 1.11.0) — Las cotizaciones oficiales (BCU y BCP) para
+ * el objetivo de facturación, si `FX_SYNC_INTERVAL_MIN > 0` (default 720). La
+ * MISMA guarda que las demás (`shouldStartScheduler`): nunca en tests ni en
+ * `next build`, y nada puede tumbar el arranque.
+ */
+export async function startFxSyncOnBoot(): Promise<void> {
+  try {
+    const { shouldStartScheduler } = await import("@/server/zoom/scheduler");
+    if (!shouldStartScheduler(process.env)) return;
+    const { startFxScheduler } = await import("@/server/fx-scheduler");
+    startFxScheduler();
+  } catch (err) {
+    console.error("[boot] cotizaciones no arrancaron:", err instanceof Error ? err.name : "error");
+  }
+}

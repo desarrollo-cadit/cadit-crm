@@ -146,7 +146,9 @@ describe("SYSTEM_ROLES — la semilla de la fase 4", () => {
     // 2026-12-03 — ni configurar «Nuestras empresas» (`emisoras.editar`): el
     // dueño se la da a Coordinación con un tilde en /settings/roles si quiere.
     expect(coord?.capabilities).not.toContain("emisoras.editar");
-    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(7);
+    // 2026-12-03 — ni fijar el objetivo de facturación (`objetivos.editar`), igual.
+    expect(coord?.capabilities).not.toContain("objetivos.editar");
+    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(8);
   });
 
   /**
@@ -366,6 +368,23 @@ describe("2026-12-03 — emisoras.editar", () => {
   it("es independiente de `configuracion.editar`", () => {
     expect(CAPABILITIES).toContain("emisoras.editar");
     expect(CAPABILITIES).toContain("configuracion.editar");
+  });
+});
+
+/**
+ * 2026-12-03 — `objetivos.editar` (objetivo de facturación anual): capacidad PROPIA
+ * para repartirla por rol. De fábrica solo Dirección.
+ */
+describe("2026-12-03 — objetivos.editar", () => {
+  const byKey = (k: string) => SYSTEM_ROLES.find((r) => r.key === k)!;
+  it("solo Dirección la trae de fábrica", () => {
+    expect(byKey("direccion").capabilities).toContain("objetivos.editar");
+    for (const key of ["coordinacion", "soporte", "administracion", "ventas"]) {
+      expect(byKey(key).capabilities, key).not.toContain("objetivos.editar");
+    }
+  });
+  it("no se le abre a Soporte por la vía de respaldo del código", () => {
+    expect(capabilitiesFor("soporte")).not.toContain("objetivos.editar");
   });
 });
 

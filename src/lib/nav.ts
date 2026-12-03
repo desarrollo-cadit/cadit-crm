@@ -370,6 +370,12 @@ export const SETTINGS_TABS = [
    * dónde entra nadie.
    */
   { href: "/settings/promociones", label: "Promociones", capability: "academico.editar" },
+  /**
+   * Objetivo de facturación anual (en USD) y las cotizaciones oficiales que lo
+   * miden. `objetivos.editar`, capacidad propia para repartirla por rol. Al
+   * final: no cambia a dónde entra nadie.
+   */
+  { href: "/settings/objetivos", label: "Objetivo de facturación", capability: "objetivos.editar" },
 ] as const;
 
 /**

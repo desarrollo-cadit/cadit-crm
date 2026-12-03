@@ -190,6 +190,13 @@ export const CAPABILITIES = [
    * Coordinación) sin abrirle toda la Configuración. De fábrica solo Dirección.
    */
   "emisoras.editar",
+  /**
+   * 2026-12-03 — Objetivo de facturación anual (`/settings/objetivos`): cargar y
+   * cambiar el objetivo en USD de cada año y actualizar las cotizaciones. Ver el
+   * gráfico en el inicio pide `cobranza.ver` (muestra plata), no esta. De
+   * fábrica solo Dirección; el dueño la reparte desde /settings/roles.
+   */
+  "objetivos.editar",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -290,6 +297,9 @@ const sinReportes = (c: Capability) => c !== "reportes.ver";
  */
 const sinEmisoras = (c: Capability) => c !== "emisoras.editar";
 
+/** 2026-12-03 — El objetivo de facturación lo fija quien dirige; el dueño lo reparte por rol. */
+const sinObjetivos = (c: Capability) => c !== "objetivos.editar";
+
 /**
  * 2026-10-26 (decisión del dueño) — Coordinación no asigna ni quita
  * licencias: es tarea de soporte. Las sigue viendo en el roster.
@@ -325,7 +335,8 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinMarketing(c) &&
       sinImportarHistorial(c) &&
       sinReportes(c) &&
-      sinEmisoras(c)
+      sinEmisoras(c) &&
+      sinObjetivos(c)
   ),
 };
 
@@ -370,7 +381,8 @@ export const SYSTEM_ROLES: readonly {
         sinConfigurarMarketing(c) &&
         sinImportarHistorial(c) &&
         sinGestionarLicencias(c) &&
-        sinEmisoras(c)
+        sinEmisoras(c) &&
+        sinObjetivos(c)
     ),
   },
   {
@@ -389,7 +401,8 @@ export const SYSTEM_ROLES: readonly {
         sinMarketing(c) &&
         sinImportarHistorial(c) &&
         sinReportes(c) &&
-        sinEmisoras(c)
+        sinEmisoras(c) &&
+        sinObjetivos(c)
     ),
   },
   /**

@@ -12,6 +12,7 @@ import { TareasDeHoyPanel } from "@/components/dashboard/tareas-de-hoy-panel";
 import { reglasPermitidas } from "@/lib/tareas-del-dia";
 import { LicenseInventoryPanel } from "@/components/dashboard/license-inventory-panel";
 import { MorosidadResumen } from "@/components/dashboard/morosidad-resumen";
+import { ObjetivoFacturacionPanel } from "@/components/dashboard/objetivo-facturacion-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -101,6 +102,13 @@ export default async function HomePage() {
           {fullAccess && <MorosidadResumen />}
           {verLicencias && <LicenseInventoryPanel />}
         </section>
+
+        {/* 2026-12-03 — Objetivo de facturación anual (USD): es plata, así que pide `cobranza.ver`. */}
+        {fullAccess && (
+          <ObjetivoFacturacionPanel
+            puedeConfigurar={session ? sessionCapabilities(session).includes("objetivos.editar") : false}
+          />
+        )}
 
         {/* 046 US8 (FR-026) — Reportes: con `reportes.ver` (Dirección y Coordinación), en su pantalla. */}
         {verReportes && (

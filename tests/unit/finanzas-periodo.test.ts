@@ -760,6 +760,8 @@ describe("FR-007/FR-008 — la vista se gobierna con `cobranza.ver` y se declara
       "cobranza.registrar",
       // 2026-12-03 — configurar «Nuestras empresas», tampoco.
       "emisoras.editar",
+      // 2026-12-03 — fijar el objetivo de facturación anual, tampoco.
+      "objetivos.editar",
     ]);
     expect(CAPABILITIES.filter((c) => !posteriores.has(c))).toHaveLength(17);
     expect(CAPABILITIES).not.toContain("finanzas.ver" as Capability);
