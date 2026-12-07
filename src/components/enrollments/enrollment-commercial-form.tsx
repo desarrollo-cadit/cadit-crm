@@ -13,6 +13,7 @@ import type { SellerOption } from "@/lib/vendedores";
 import { notify } from "@/lib/notify";
 import { Modal, useDirty } from "@/components/ui/modal";
 import { MoneyInput } from "@/components/ui/money-input";
+import { Select } from "@/components/ui/select";
 
 /**
  * 005 iteración 2 — edita los datos comerciales de una inscripción YA
@@ -47,6 +48,7 @@ export function EnrollmentCommercialForm({
   onSaved: () => void;
 }) {
   const [amount, setAmount] = useState<number | null>(entry.amount ?? null);
+  const [currency, setCurrency] = useState(entry.currency ?? "UYU");
   const [installments, setInstallments] = useState(entry.installments?.toString() ?? "");
   const [paymentNotes, setPaymentNotes] = useState(entry.paymentNotes ?? "");
   const [nationalId, setNationalId] = useState(entry.nationalId ?? "");
@@ -68,6 +70,7 @@ export function EnrollmentCommercialForm({
   const [saving, setSaving] = useState(false);
   const dirty = useDirty({
     amount,
+    currency,
     installments,
     paymentNotes,
     nationalId,
@@ -86,6 +89,7 @@ export function EnrollmentCommercialForm({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         amount,
+        currency,
         installments: installments.trim() ? Number(installments) : null,
         paymentNotes: paymentNotes.trim() || null,
         nationalId: nationalId.trim() || null,
@@ -136,7 +140,19 @@ export function EnrollmentCommercialForm({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="ec-amount">Monto</Label>
-              <MoneyInput id="ec-amount" value={amount} onChange={setAmount} />
+              <div className="flex items-start gap-2">
+                <MoneyInput id="ec-amount" value={amount} onChange={setAmount} currency={currency} />
+                <Select
+                  aria-label="Moneda"
+                  className="w-auto px-2"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value as typeof currency)}
+                >
+                  <option value="UYU">$U</option>
+                  <option value="PYG">Gs.</option>
+                  <option value="USD">US$</option>
+                </Select>
+              </div>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ec-installments">Cuotas</Label>

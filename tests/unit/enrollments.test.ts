@@ -424,6 +424,46 @@ describe("updateEnrollmentCommercial (005 iteración 2)", () => {
   });
 });
 
+describe("updateEnrollmentCommercial — fixing a wrong currency", () => {
+  beforeEach(() => {
+    updates.length = 0;
+    selectQueue.length = 0;
+    updateReturningEmpty = false;
+  });
+
+  it("without live payments: updates the enrollment and relabels its installments", async () => {
+    selectQueue.push([{ currency: "UYU" }], [{ n: 0 }]);
+
+    const { updateEnrollmentCommercial } = await import("@/server/enrollments");
+    const result = await updateEnrollmentCommercial("org_1", "enr_1", { currency: "USD" });
+
+    expect(result.ok).toBe(true);
+    expect(updates).toHaveLength(2);
+    expect((updates[0]!.set as Record<string, unknown>).currency).toBe("USD");
+    expect((updates[1]!.set as Record<string, unknown>).currency).toBe("USD");
+  });
+
+  it("with live payments: 422 and nothing is written", async () => {
+    selectQueue.push([{ currency: "UYU" }], [{ n: 1 }]);
+
+    const { updateEnrollmentCommercial } = await import("@/server/enrollments");
+    const result = await updateEnrollmentCommercial("org_1", "enr_1", { currency: "USD" });
+
+    expect(result).toMatchObject({ ok: false, status: 422, code: "moneda_con_pagos" });
+    expect(updates).toHaveLength(0);
+  });
+
+  it("same currency: no payment check and installments untouched", async () => {
+    selectQueue.push([{ currency: "UYU" }]);
+
+    const { updateEnrollmentCommercial } = await import("@/server/enrollments");
+    const result = await updateEnrollmentCommercial("org_1", "enr_1", { currency: "UYU" });
+
+    expect(result.ok).toBe(true);
+    expect(updates).toHaveLength(1);
+  });
+});
+
 /**
  * Iteración 6 — exportCohortRosterCsv: cohorte inexistente → null (404 en la
  * ruta), formato RFC 4180 (header + escapado de coma/comilla/salto de línea),

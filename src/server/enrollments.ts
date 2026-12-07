@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql }from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { MENSAJE_CUBIERTA, estaCubierta } from "@/lib/venta-empresa";
 import { titularParaSumar } from "@/server/venta-empresa";
@@ -1327,7 +1327,12 @@ export type UpdateEnrollmentCommercialInput = Partial<{
 export type UpdateEnrollmentCommercialResult =
   | { ok: true; enrollment: EnrollmentCommercialDto }
   | { ok: false; status: 404; code: "not_found"; message: string }
-  | { ok: false; status: 422; code: "invalid_body" | "seller_required" | CodigoDeEmisora; message: string };
+  | {
+      ok: false;
+      status: 422;
+      code: "invalid_body" | "seller_required" | "moneda_con_pagos" | CodigoDeEmisora;
+      message: string;
+    };
 
 /**
  * 005 iteración 2 — edita los datos comerciales de una inscripción YA
@@ -1443,6 +1448,47 @@ export async function updateEnrollmentCommercial(
     }
   }
 
+  /**
+   * Fixing a wrong currency: installments and payments store their own. Live
+   * payments block the change (they must be voided first); without them the
+   * installments in the old currency are relabeled along with the enrollment.
+   */
+  let previousCurrency: Currency | null = null;
+  if (input.currency !== undefined) {
+    const [actual] = await db
+      .select({ currency: schema.enrollment.currency })
+      .from(schema.enrollment)
+      .where(
+        scoped(schema.enrollment.organizationId, organizationId, eq(schema.enrollment.id, enrollmentId))
+      )
+      .limit(1);
+    if (!actual) {
+      return { ok: false, status: 404, code: "not_found", message: "Inscripción no encontrada" };
+    }
+    if (actual.currency !== input.currency) {
+      const [payments] = await db
+        .select({ n: sql<number>`count(*)::int` })
+        .from(schema.payment)
+        .where(
+          scoped(
+            schema.payment.organizationId,
+            organizationId,
+            and(eq(schema.payment.enrollmentId, enrollmentId), isNull(schema.payment.voidedAt))!
+          )
+        );
+      if ((payments?.n ?? 0) > 0) {
+        return {
+          ok: false,
+          status: 422,
+          code: "moneda_con_pagos",
+          message:
+            "No se puede cambiar la moneda porque hay pagos registrados. Anulá los pagos, corregí la moneda y registralos de nuevo.",
+        };
+      }
+      previousCurrency = actual.currency;
+    }
+  }
+
   const set: Record<string, unknown> = { updatedAt: new Date() };
   if (input.amount !== undefined) set.amount = input.amount;
   if (input.currency !== undefined) set.currency = input.currency;
@@ -1513,6 +1559,21 @@ export async function updateEnrollmentCommercial(
   const row = updated[0];
   if (!row) {
     return { ok: false, status: 404, code: "not_found", message: "Inscripción no encontrada" };
+  }
+  if (previousCurrency) {
+    await db
+      .update(schema.installment)
+      .set({ currency: input.currency })
+      .where(
+        scoped(
+          schema.installment.organizationId,
+          organizationId,
+          and(
+            eq(schema.installment.enrollmentId, enrollmentId),
+            eq(schema.installment.currency, previousCurrency)
+          )!
+        )
+      );
   }
   // 043 — Igual que al inscribir: completa, nunca pisa.
   if (input.companyId) await completarEmpresaDelContacto(organizationId, row.contactId, input.companyId);
