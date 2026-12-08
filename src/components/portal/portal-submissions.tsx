@@ -192,7 +192,7 @@ function EvaluacionBloque({
   ).length;
 
   return (
-    <section className="space-y-3 rounded-lg border p-3">
+    <section className="space-y-3 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold">{evaluacion.assessmentName}</h3>
@@ -233,7 +233,7 @@ function EvaluacionBloque({
           Este grupo todavía no tiene alumnos inscriptos.
         </p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y overflow-hidden rounded-lg border">
           {evaluacion.students.map((a) => (
             <AlumnoFila
               key={a.enrollmentId}
@@ -297,7 +297,7 @@ function AlumnoFila({
   }
 
   return (
-    <li className="space-y-2 p-3">
+    <li className="space-y-2 px-4 py-[11px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {alumno.studentName}

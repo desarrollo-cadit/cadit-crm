@@ -9,10 +9,5 @@ export const dynamic = "force-dynamic";
  * de cada pantalla es una segunda navegación que compite con la primera.
  */
 export default function PortalHoursPage() {
-  return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Horas dictadas</h1>
-      <PortalHoursClient />
-    </div>
-  );
+  return <PortalHoursClient />;
 }

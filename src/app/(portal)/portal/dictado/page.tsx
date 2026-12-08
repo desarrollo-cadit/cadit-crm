@@ -10,10 +10,5 @@ export const dynamic = "force-dynamic";
  * llega por la barra lateral en vez de por ser la única pantalla que había.
  */
 export default function PortalDictadoPage() {
-  return (
-    <div className="space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">Mis grupos</h1>
-      <PortalCohortsClient />
-    </div>
-  );
+  return <PortalCohortsClient />;
 }

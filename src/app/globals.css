@@ -199,6 +199,8 @@
 
     /* Densidad de filas de conversación */
     --row-py: 11px;
+    /* Resolved here so a nested surface can get the theme's neutral hover back. */
+    --hover-neutro: var(--bg-hover);
 
     /*
       La barra lateral va en el navy de la marca CadIT (el del "IT" del logo),
@@ -554,6 +556,24 @@
   /* Las pantallas del alumno usan el ancho de la pantalla, hasta un tope. */
   [data-world="campus"] .portal-contenido {
     max-width: 1440px;
+  }
+
+  /*
+    Teacher screens look like the staff panel: staff radii and neutral hover,
+    full width, and each screen draws its own header and padding. The bottom
+    padding stays: it is the safe area of the installed app.
+  */
+  [data-world="docente"] {
+    --radius-sm: 7px;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --bg-hover: var(--hover-neutro);
+  }
+  [data-world="docente"] .portal-contenido {
+    max-width: none;
+    padding-top: 0;
+    padding-left: 0;
+    padding-right: 0;
   }
 
   /*

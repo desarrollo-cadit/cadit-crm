@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, MapPin, Users } from "lucide-react";
+import { GraduationCap } from "lucide-react";
+import { CuerpoDocente, EncabezadoDocente } from "@/components/portal/teacher-page";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ACADEMY_TIME_ZONE, conZona } from "@/lib/schedule-time";
@@ -89,57 +90,81 @@ export function PortalCohortsClient() {
     })();
   }, []);
 
-  if (cohorts === null) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
-    );
-  }
-
-  if (error) return <p className="text-sm text-destructive">{error}</p>;
-
-  if (cohorts.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed p-6 text-center">
-        <p className="text-sm font-medium">No tenés grupos asignados</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Los grupos se mostrarán aquí cuando la academia te asigne uno o te
-          designe como suplente en una clase.
-        </p>
-      </div>
-    );
-  }
-
   /**
    * 2026-10-30 — Como Académico: secciones con el tono de su estado y su
    * cantidad (En curso, Próximos, Finalizados), y cada grupo con el color de
-   * su curso y "Clase X de Y".
+   * su curso y "Clase X de Y". 2026-12-08 — Y con su misma forma: encabezado
+   * con el resumen y una fila por grupo a todo el ancho.
    */
-  const { enCurso, proximos, finalizados } = seccionesDeMisGrupos(cohorts);
+  const { enCurso, proximos, finalizados } = seccionesDeMisGrupos(cohorts ?? []);
 
   return (
-    <div className="space-y-6">
-      {enCurso.length === 0 && proximos.length === 0 && (
-        <p className="text-sm text-muted-foreground">No hay grupos en curso ni por empezar.</p>
-      )}
-      {enCurso.length > 0 && (
-        <Grupo id="mis-grupos-en-curso" titulo="En curso" tono="en_curso" cohorts={enCurso} timezone={timezone} />
-      )}
-      {proximos.length > 0 && (
-        <Grupo id="mis-grupos-proximos" titulo="Próximos" tono="planificada" cohorts={proximos} timezone={timezone} />
-      )}
-      {finalizados.length > 0 && (
-        <Grupo
-          id="mis-grupos-finalizados"
-          titulo="Finalizados"
-          tono="finalizada"
-          cohorts={finalizados}
-          timezone={timezone}
-        />
-      )}
-    </div>
+    <>
+      <EncabezadoDocente
+        titulo="Mis grupos"
+        detalle="Los grupos que dictás y tus suplencias"
+        Icono={GraduationCap}
+      >
+        {cohorts !== null && cohorts.length > 0 && (
+          <ul aria-label="Resumen de grupos" className="flex flex-wrap gap-2">
+            <li className="inline-flex items-center gap-2 rounded-full bg-success-soft py-1.5 pl-2.5 pr-3 text-[12.5px] font-medium text-success">
+              <span aria-hidden className="latido h-2 w-2 rounded-full bg-success" />
+              <b className="text-[15px] tabular-nums">{enCurso.length}</b> en curso
+            </li>
+            <li className="inline-flex items-center gap-2 rounded-full bg-brand-soft py-1.5 pl-2.5 pr-3 text-[12.5px] font-medium text-brand-text">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-brand" />
+              <b className="text-[15px] tabular-nums">{proximos.length}</b> por empezar
+            </li>
+            <li className="inline-flex items-center gap-2 rounded-full bg-accent py-1.5 pl-2.5 pr-3 text-[12.5px] font-medium text-text-3">
+              <span aria-hidden className="h-2 w-2 rounded-full bg-text-4" />
+              <b className="text-[15px] tabular-nums">{finalizados.length}</b>{" "}
+              {finalizados.length === 1 ? "finalizado" : "finalizados"}
+            </li>
+          </ul>
+        )}
+      </EncabezadoDocente>
+
+      <CuerpoDocente>
+        {cohorts === null ? (
+          <div className="space-y-2">
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+            <Skeleton className="h-14 w-full" />
+          </div>
+        ) : error ? (
+          <p className="text-sm text-destructive">{error}</p>
+        ) : cohorts.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-6 text-center">
+            <p className="text-sm font-medium">No tenés grupos asignados</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Los grupos se mostrarán aquí cuando la academia te asigne uno o te
+              designe como suplente en una clase.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {enCurso.length === 0 && proximos.length === 0 && (
+              <p className="text-sm text-muted-foreground">No hay grupos en curso ni por empezar.</p>
+            )}
+            {enCurso.length > 0 && (
+              <Grupo id="mis-grupos-en-curso" titulo="En curso" tono="en_curso" cohorts={enCurso} timezone={timezone} />
+            )}
+            {proximos.length > 0 && (
+              <Grupo id="mis-grupos-proximos" titulo="Próximos" tono="planificada" cohorts={proximos} timezone={timezone} />
+            )}
+            {finalizados.length > 0 && (
+              <Grupo
+                id="mis-grupos-finalizados"
+                titulo="Finalizados"
+                tono="finalizada"
+                cohorts={finalizados}
+                timezone={timezone}
+              />
+            )}
+          </div>
+        )}
+      </CuerpoDocente>
+    </>
   );
 }
 
@@ -147,7 +172,7 @@ export function PortalCohortsClient() {
 function BarraDeProgreso({ progreso }: { progreso: ProgresoDeCursada }) {
   const pct = porcentajeDeProgreso(progreso);
   return (
-    <div className="mt-3 flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex justify-between gap-2 text-xs text-muted-foreground">
         <span>
           Clase {progreso.dictadas} de {progreso.total}
@@ -192,66 +217,65 @@ function Grupo({
         claseTexto={colores.texto}
         clasePastilla={colores.pastilla}
       />
-      <ul className="space-y-2">
-        {cohorts.map((c) => (
-          <li key={c.id}>
-            <Link
-              href={`/portal/cohortes/${c.id}`}
-              className="block rounded-lg border bg-card p-[var(--portal-card-pad)] shadow-sm transition-colors hover:border-brand-soft hover:bg-accent"
-            >
-              <div className="flex items-start gap-3">
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
+        {cohorts.map((c) => {
+          const titulo = c.name || c.courseName;
+          const curso = titulo.toLowerCase().includes(c.courseName.toLowerCase())
+            ? null
+            : c.courseName;
+          const detalle = [
+            curso,
+            c.program &&
+              (c.program.ordinal !== null
+                ? `Módulo ${c.program.ordinal} · ${c.program.name}`
+                : c.program.name),
+            c.startTime && conZona(c.startTime, timezone),
+            c.classroom,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <li key={c.id}>
+              <Link
+                href={`/portal/cohortes/${c.id}`}
+                className="grid grid-cols-[38px_minmax(0,1fr)_auto] items-center gap-x-3.5 px-4 py-[11px] transition-colors hover:bg-subtle md:grid-cols-[38px_minmax(0,2.2fr)_minmax(0,1.4fr)_minmax(0,1fr)_minmax(7rem,auto)]"
+              >
                 <AvatarDeCurso
                   courseId={c.courseId ?? c.id}
                   nombre={c.courseName}
                   apagado={c.status === "finalizada"}
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-base font-semibold">{c.courseName}</p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {c.name ?? "Grupo sin nombre"}
-                  </p>
-                  {c.program && (
-                    <p className="truncate text-xs text-text-3">
-                      {c.program.ordinal !== null &&
-                        `Módulo ${c.program.ordinal} · `}
-                      {c.program.name}
-                    </p>
+                <div className="min-w-0">
+                  <p className="truncate font-medium leading-snug">{titulo}</p>
+                  {detalle && (
+                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{detalle}</p>
                   )}
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <Badge variant={ESTADO[c.status].variant}>
-                    {ESTADO[c.status].label}
-                  </Badge>
+                <div className="hidden min-w-0 text-[13px] text-text-2 md:block">
+                  {c.status === "en_curso" && c.progress ? (
+                    <BarraDeProgreso progreso={c.progress} />
+                  ) : c.status === "planificada" ? (
+                    `Empieza el ${fecha(c.startDate)}`
+                  ) : c.status === "finalizada" ? (
+                    `Terminó el ${fecha(c.endDate ?? c.startDate)}`
+                  ) : (
+                    `Empezó el ${fecha(c.startDate)}`
+                  )}
+                </div>
+                <div className="hidden text-[13px] tabular-nums text-text-2 md:block">
+                  {c.students} {c.students === 1 ? "alumno" : "alumnos"}
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <Badge variant={ESTADO[c.status].variant}>{ESTADO[c.status].label}</Badge>
                   {/* Por qué te aparece una cohorte que no es tuya. */}
                   {c.role === "suplente" && (
-                    <span className="text-[10px] text-muted-foreground">
-                      suplencia
-                    </span>
+                    <span className="text-[10px] text-muted-foreground">suplencia</span>
                   )}
                 </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <CalendarDays className="h-3.5 w-3.5" />
-                  {fecha(c.startDate)}
-                  {c.startTime && ` · ${conZona(c.startTime, timezone)}`}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5" />
-                  {c.students} {c.students === 1 ? "alumno" : "alumnos"}
-                </span>
-                {c.classroom && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5" />
-                    {c.classroom}
-                  </span>
-                )}
-              </div>
-              {c.status === "en_curso" && c.progress && <BarraDeProgreso progreso={c.progress} />}
-            </Link>
-          </li>
-        ))}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

@@ -227,7 +227,9 @@ Misma Geist, con más peso: los títulos van en **bold** y la jerarquía es de p
 
 La misma forma para el panel y el portal: una barra lateral fija de 240 px en
 `md+` y un cajón de 256 px (máximo 85vw) con encabezado pegajoso en celular. En
-escritorio el contenido scrollea por dentro y en celular por fuera. El contenido
+escritorio el contenido scrollea por dentro y en celular por fuera. Las pantallas
+de trabajo del profesor (`data-world="docente"`) usan el ancho completo, con el
+mismo encabezado, pestañas, filas, radios y hover que el panel. El resto del contenido
 del portal se centra en un máximo de 1024 px con 16/32 px de margen lateral. En
 el portal, las áreas táctiles son de 44 px.
 

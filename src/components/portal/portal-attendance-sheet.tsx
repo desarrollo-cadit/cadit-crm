@@ -124,7 +124,7 @@ export function PortalAttendanceSheet({
       </button>
 
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">
+        <h2 className="text-lg font-semibold">
           Clase {sheet.classSession.number}
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -147,11 +147,11 @@ export function PortalAttendanceSheet({
         </p>
       )}
 
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
         {sheet.students.map((s) => {
           const estado = s.status ? ESTADOS[s.status] : null;
           return (
-            <li key={s.enrollmentId} className="p-3">
+            <li key={s.enrollmentId} className="px-4 py-[11px]">
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {s.name}

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Clock } from "lucide-react";
+import { CuerpoDocente, EncabezadoDocente } from "@/components/portal/teacher-page";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { etiquetaDeGrupo, formatHorasEs, type ResumenDeHoras } from "@/lib/class-hours";
@@ -16,6 +18,21 @@ type Hours = ResumenDeHoras;
  * alcanza con saber cuáles fueron.
  */
 export function PortalHoursClient() {
+  return (
+    <>
+      <EncabezadoDocente
+        titulo="Horas dictadas"
+        detalle="Las clases que ya diste, grupo por grupo"
+        Icono={Clock}
+      />
+      <CuerpoDocente>
+        <Horas />
+      </CuerpoDocente>
+    </>
+  );
+}
+
+function Horas() {
   const [datos, setDatos] = useState<Hours | null>(null);
   const [fallo, setFallo] = useState(false);
 
@@ -58,12 +75,12 @@ export function PortalHoursClient() {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="rounded-lg border p-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-lg border bg-card p-4">
           <p className="text-2xl font-semibold">{datos.sessions}</p>
           <p className="text-xs text-muted-foreground">clases dictadas</p>
         </div>
-        <div className="rounded-lg border p-4">
+        <div className="rounded-lg border bg-card p-4">
           <p className="text-2xl font-semibold">{formatHorasEs(datos.hours)}</p>
           <p className="text-xs text-muted-foreground">horas dictadas</p>
         </div>
@@ -78,9 +95,9 @@ export function PortalHoursClient() {
         </p>
       )}
 
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
         {datos.byCohort.map((c) => (
-          <li key={c.cohortId} className="flex items-center justify-between gap-3 p-3">
+          <li key={c.cohortId} className="flex items-center justify-between gap-3 px-4 py-[11px]">
             <span className="min-w-0 truncate text-sm">
               {etiquetaDeGrupo(c.courseName, c.cohortName)}
             </span>

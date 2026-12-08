@@ -8,8 +8,9 @@ import { usePathname } from "next/navigation";
  *
  * Es una lista de exclusión y no de inclusión a propósito: una pantalla nueva
  * del alumno entra al mundo sin que nadie se acuerde de sumarla, y una del
- * profesor tiene que declararse acá — el profesor es la audiencia chica y la
- * que conserva Atlas.
+ * profesor tiene que declararse acá. 2026-12-08 — Esas pantallas llevan el
+ * mundo "docente": se ven como el panel de gestión (ancho completo, misma
+ * densidad), porque el profesor trabaja ahí, no cursa.
  */
 const RUTAS_DEL_PROFESOR = ["/portal/cohortes", "/portal/dictado", "/portal/horas"];
 
@@ -17,8 +18,17 @@ export function isStudentWorldPath(pathname: string): boolean {
   return !RUTAS_DEL_PROFESOR.some((r) => pathname === r || pathname.startsWith(`${r}/`));
 }
 
+/** El mundo de una pantalla del portal, según de quién es. */
+export function mundoDelPortal(
+  pathname: string,
+  isStudent: boolean
+): "campus" | "docente" | undefined {
+  if (!isStudentWorldPath(pathname)) return "docente";
+  return isStudent ? "campus" : undefined;
+}
+
 /**
- * Enciende el mundo del alumno para lo que cuelga de acá.
+ * Enciende el mundo de cada audiencia para lo que cuelga de acá.
  *
  * Es `display: contents` para no meter una caja en el medio del caparazón:
  * los hijos siguen siendo hijos flex del contenedor del layout. Las variables
@@ -36,7 +46,7 @@ export function PortalWorld({
   children: React.ReactNode;
 }) {
   const pathname = usePathname() ?? "";
-  const world = isStudent && isStudentWorldPath(pathname) ? "campus" : undefined;
+  const world = mundoDelPortal(pathname, isStudent);
 
   return (
     <div data-world={world} className="contents">

@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRefrescoDeClases } from "@/components/portal/use-refresco-de-clases";
-import Link from "next/link";
-import { ArrowLeft, ExternalLink, Plus, Video } from "lucide-react";
+import { ExternalLink, Plus, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumb } from "@/components/ui/breadcrumb";
+import { CuerpoDocente } from "@/components/portal/teacher-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -95,6 +96,12 @@ type ContentPayload = {
 
 type Tab = PestanaPortalGrupo;
 
+const ESTADO_DE_GRUPO = {
+  en_curso: { label: "En curso", variant: "success" },
+  planificada: { label: "Por iniciar", variant: "warning" },
+  finalizada: { label: "Finalizado", variant: "secondary" },
+} as const;
+
 function fecha(iso: string): string {
   return new Date(iso).toLocaleDateString("es-UY", {
     weekday: "short",
@@ -151,55 +158,72 @@ export function PortalCohortClient({
 
   if (noEncontrada) {
     return (
-      <div className="space-y-3">
-        <Link href="/portal/dictado" className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground">
-          <ArrowLeft className="h-4 w-4" /> Mis grupos
-        </Link>
+      <CuerpoDocente>
+        <Breadcrumb
+          className="mb-4"
+          items={[
+            { label: "Mis grupos", href: "/portal/dictado" },
+            { label: "Grupo no encontrado", href: null },
+          ]}
+        />
         <div className="rounded-lg border border-dashed p-6 text-center">
           <p className="text-sm font-medium">No encontramos este grupo entre los asignados a tu cuenta</p>
           <p className="mt-2 text-sm text-muted-foreground">
             Si creés que es un error, escribinos y lo revisamos.
           </p>
         </div>
-      </div>
+      </CuerpoDocente>
     );
   }
 
   if (!datos) {
-    return fallo ? (
-      <FalloDeCarga onRetry={() => void refetch()} />
-    ) : (
-      <Skeleton className="h-64 w-full" />
+    return (
+      <CuerpoDocente>
+        {fallo ? (
+          <FalloDeCarga onRetry={() => void refetch()} />
+        ) : (
+          <Skeleton className="h-64 w-full" />
+        )}
+      </CuerpoDocente>
     );
   }
 
   if (claseAbierta) {
     return (
-      <PortalAttendanceSheet
-        classSessionId={claseAbierta}
-        onBack={() => {
-          setClaseAbierta(null);
-          void refetch();
-        }}
-      />
+      <CuerpoDocente>
+        <PortalAttendanceSheet
+          classSessionId={claseAbierta}
+          onBack={() => {
+            setClaseAbierta(null);
+            void refetch();
+          }}
+        />
+      </CuerpoDocente>
     );
   }
 
+  const titulo = datos.cohort.name || datos.cohort.courseName;
+
   return (
-    <div className="space-y-4">
-      <div>
-        <Link href="/portal/dictado" className="inline-flex h-11 items-center gap-1 text-sm text-muted-foreground">
-          <ArrowLeft className="h-4 w-4" /> Mis grupos
-        </Link>
-        <h1 className="text-xl font-semibold tracking-tight">
-          {datos.cohort.courseName}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {datos.cohort.program &&
-            `${datos.cohort.program.name} · `}
-          {datos.cohort.name ?? "Grupo sin nombre"} · {datos.cohort.students}{" "}
-          {datos.cohort.students === 1 ? "alumno" : "alumnos"}
-          {datos.cohort.role === "suplente" && " · suplencia"}
+    <div>
+      <header className="space-y-2 border-b px-4 pb-3 pt-4 sm:px-6">
+        <Breadcrumb
+          items={[
+            { label: "Mis grupos", href: "/portal/dictado" },
+            { label: titulo, href: null },
+          ]}
+        />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-lg font-semibold text-foreground">{titulo}</h1>
+          <Badge variant={ESTADO_DE_GRUPO[datos.cohort.status].variant}>
+            {ESTADO_DE_GRUPO[datos.cohort.status].label}
+          </Badge>
+          {datos.cohort.role === "suplente" && <Badge variant="secondary">Suplencia</Badge>}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {datos.cohort.program && `${datos.cohort.program.name} · `}
+          {titulo !== datos.cohort.courseName && `${datos.cohort.courseName} · `}
+          {datos.cohort.students} {datos.cohort.students === 1 ? "alumno" : "alumnos"}
         </p>
 
         {/*
@@ -213,14 +237,14 @@ export function PortalCohortClient({
           que sale de la reunión recurrente de esta cohorte.
         */}
         {datos.cohort.virtualRoom && (
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs text-text-2">
+          <p className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary px-2.5 py-1 text-xs text-text-2">
             <Video className="h-3.5 w-3.5" strokeWidth={1.8} />
             {datos.cohort.virtualRoom.name}
           </p>
         )}
-      </div>
+      </header>
 
-      <div className="flex gap-1 border-b">
+      <div className="flex gap-2 overflow-x-auto border-b px-4 pt-4 sm:px-6">
         {(
           [
             { key: "clases", label: "Clases" },
@@ -245,9 +269,9 @@ export function PortalCohortClient({
             type="button"
             aria-pressed={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`h-11 flex-1 rounded-t-md px-3 text-sm font-medium transition-colors ${
+            className={`min-h-11 shrink-0 rounded-t-md px-3 py-2 text-sm font-medium transition-colors md:min-h-0 ${
               tab === t.key
-                ? "border-b-2 border-brand bg-brand-tint text-brand-text"
+                ? "border-b-2 border-primary text-foreground"
                 : "text-muted-foreground hover:bg-accent"
             }`}
           >
@@ -256,27 +280,29 @@ export function PortalCohortClient({
         ))}
       </div>
 
-      {tab === "clases" ? (
-        <Clases
-          datos={datos}
-          onAbrir={setClaseAbierta}
-        />
-      ) : tab === "evaluaciones" ? (
-        <div className="space-y-6">
-          <Evaluacion cohortId={cohortId} />
-          <PortalOfflineAttempts cohortId={cohortId} />
-        </div>
-      ) : tab === "entregas" ? (
-        <PortalSubmissions cohortId={cohortId} />
-      ) : tab === "cierre" ? (
-        <FinalResultsPanel
-          endpoint={`/api/portal/cohorts/${cohortId}/final-results`}
-          canConfirm
-          audiencia="profesor"
-        />
-      ) : (
-        <Material cohortId={cohortId} />
-      )}
+      <CuerpoDocente>
+        {tab === "clases" ? (
+          <Clases
+            datos={datos}
+            onAbrir={setClaseAbierta}
+          />
+        ) : tab === "evaluaciones" ? (
+          <div className="space-y-6">
+            <Evaluacion cohortId={cohortId} />
+            <PortalOfflineAttempts cohortId={cohortId} />
+          </div>
+        ) : tab === "entregas" ? (
+          <PortalSubmissions cohortId={cohortId} />
+        ) : tab === "cierre" ? (
+          <FinalResultsPanel
+            endpoint={`/api/portal/cohorts/${cohortId}/final-results`}
+            canConfirm
+            audiencia="profesor"
+          />
+        ) : (
+          <Material cohortId={cohortId} />
+        )}
+      </CuerpoDocente>
     </div>
   );
 }
@@ -317,7 +343,7 @@ function Clases({
         </p>
       )}
 
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
         {filas.map((c) => {
           const tocable = Boolean(c.id) && !c.projected;
           return (
@@ -326,7 +352,7 @@ function Clases({
                 type="button"
                 disabled={!tocable}
                 onClick={() => c.id && onAbrir(c.id)}
-                className="flex w-full items-center justify-between gap-3 p-3 text-left disabled:opacity-60 enabled:hover:bg-accent"
+                className="flex w-full items-center justify-between gap-3 px-4 py-[11px] text-left transition-colors disabled:opacity-60 enabled:hover:bg-subtle"
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
@@ -352,7 +378,7 @@ function Clases({
               </button>
 
               {(c.meetingUrl || c.recordingUrl) && (
-                <div className="flex flex-wrap items-center gap-3 px-3 pb-3 text-xs">
+                <div className="flex flex-wrap items-center gap-3 px-4 pb-3 text-xs">
                   {c.meetingUrl && (
                     <a
                       href={c.meetingUrl}
@@ -392,7 +418,7 @@ function Clases({
                   id={`grabacion-${c.id}`}
                   url={c.recordingUrl}
                   title={`Grabación de la clase ${c.number}`}
-                  className="px-3 pb-3"
+                  className="max-w-3xl px-4 pb-3"
                 />
               )}
             </li>
@@ -494,11 +520,14 @@ function Evaluacion({ cohortId }: { cohortId: string }) {
         </section>
       )}
 
-      <ul className="divide-y rounded-lg border">
+      <ul className="divide-y overflow-hidden rounded-lg border bg-card">
         {datos.students.map((s) => (
-          <li key={s.enrollmentId} className="space-y-2 p-3">
+          <li
+            key={s.enrollmentId}
+            className="grid gap-2 px-4 py-[11px] lg:grid-cols-[minmax(12rem,1fr)_minmax(0,3fr)] lg:gap-4"
+          >
             <p className="text-sm font-medium">{s.name}</p>
-            <div className="space-y-2">
+            <div className="grid content-start gap-x-6 gap-y-2 md:grid-cols-2 2xl:grid-cols-3">
               {datos.assessments.map((a) => {
                 const v = s.results[a.id];
                 /*
@@ -619,7 +648,7 @@ function Material({ cohortId }: { cohortId: string }) {
         puede publicar nada, la pestaña es un cartel de "todavía no hay", y
         eso es lo que era antes de esta fase.
       */}
-      <Button className="h-11 w-full" onClick={() => setPublicando(true)}>
+      <Button className="h-11 w-full sm:h-9 sm:w-auto" onClick={() => setPublicando(true)}>
         <Plus className="h-4 w-4" /> Publicar material
       </Button>
 
@@ -666,7 +695,7 @@ function Material({ cohortId }: { cohortId: string }) {
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             Material
           </h2>
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y overflow-hidden rounded-lg border bg-card">
             {datos.resources.map((r) => (
               <li key={r.id}>
                 <a
