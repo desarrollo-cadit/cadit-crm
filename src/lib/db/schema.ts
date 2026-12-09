@@ -29,6 +29,7 @@ import {
 } from "../workshop-states";
 import { LICENSE_SOURCES } from "../license-source";
 import { PAYMENT_TERMS } from "../company-terms";
+import { MEDIOS_DE_PAGO } from "../medios-de-pago";
 
 /**
  * 007 — Monedas admitidas en los importes. Hasta 006 los montos eran un
@@ -2300,9 +2301,8 @@ export const payment = pgTable(
     currency: text("currency", { enum: CURRENCIES }).notNull().default("UYU"),
     /** Fecha REAL del pago, no la de carga: la caja del mes depende de esto. */
     paidAt: timestamp("paid_at").notNull(),
-    method: text("method", {
-      enum: ["efectivo", "transferencia", "tarjeta", "otro"],
-    }).notNull(),
+    // 2026-12-09 — La lista vive en `src/lib/medios-de-pago.ts`. Sin CHECK en la base: sumar un medio no pide migración.
+    method: text("method", { enum: MEDIOS_DE_PAGO }).notNull(),
     /** 008 (DV-006) — el recibo es del PAGO; la factura sigue en `enrollment`. */
     receiptNumber: text("receipt_number"),
     /** 2026-11-06 — Banco (o cuenta) por donde entró el pago. Texto libre, opcional. */

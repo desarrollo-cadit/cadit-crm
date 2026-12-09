@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { filtrarCobros, totalesDeCobros, type EstadoDeCobro, type FilaDeCobro, type FiltroDeEstado } from "@/lib/cobros";
 import { formatAmount } from "@/lib/money";
+import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO, MEDIOS_DE_PAGO_ELEGIBLES, etiquetaDeMedio } from "@/lib/medios-de-pago";
 import { notify } from "@/lib/notify";
 import { formatearDiaCorto } from "@/lib/objetivo-facturacion";
 
@@ -38,13 +39,6 @@ import { formatearDiaCorto } from "@/lib/objetivo-facturacion";
  */
 
 const dinero = (n: number, c: string) => formatAmount(n, c);
-
-const MEDIOS: Record<string, string> = {
-  efectivo: "Efectivo",
-  transferencia: "Transferencia",
-  tarjeta: "Tarjeta",
-  otro: "Otro",
-};
 
 const ESTADO: Record<EstadoDeCobro, { texto: string; variante: "success" | "warning" | "destructive" | "secondary" }> = {
   pagada: { texto: "Pagada", variante: "success" },
@@ -76,6 +70,7 @@ export function CobrosClient({
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState<FiltroDeEstado>("todos");
   const [cohortId, setCohortId] = useState("");
+  const [medio, setMedio] = useState("");
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [cobrando, setCobrando] = useState<FilaDeCobro | null>(null);
 
@@ -100,8 +95,8 @@ export function CobrosClient({
   }, [filas]);
 
   const visibles = useMemo(
-    () => filtrarCobros(filas ?? [], { busqueda, estado, cohortId }),
-    [filas, busqueda, estado, cohortId]
+    () => filtrarCobros(filas ?? [], { busqueda, estado, cohortId, medio }),
+    [filas, busqueda, estado, cohortId, medio]
   );
   const totales = useMemo(() => totalesDeCobros(visibles), [visibles]);
 
@@ -112,11 +107,13 @@ export function CobrosClient({
       ? [{ clave: "estado", etiqueta: FILTRO_DE_ESTADO.find((o) => o.clave === estado)!.etiqueta, quitar: () => setEstado("todos") }]
       : []),
     ...(cohortId ? [{ clave: "grupo", etiqueta: nombreDeGrupo ?? "Grupo", quitar: () => setCohortId("") }] : []),
+    ...(medio ? [{ clave: "medio", etiqueta: `Medio: ${etiquetaDeMedio(medio)}`, quitar: () => setMedio("") }] : []),
   ];
   const limpiar = () => {
     setBusqueda("");
     setEstado("todos");
     setCohortId("");
+    setMedio("");
   };
 
   const alternar = (id: string) =>
@@ -219,6 +216,34 @@ export function CobrosClient({
                 </>
               )}
             </Desplegable>
+            {/* Medio del ÚLTIMO cobro de la venta. */}
+            <Desplegable etiqueta="Medio" valor={medio ? etiquetaDeMedio(medio) : "Todos"} activo={medio !== ""}>
+              {(cerrar) => (
+                <>
+                  <OpcionUnica
+                    elegida={medio === ""}
+                    onElegir={() => {
+                      setMedio("");
+                      cerrar();
+                    }}
+                  >
+                    Todos los medios
+                  </OpcionUnica>
+                  {MEDIOS_DE_PAGO.map((m) => (
+                    <OpcionUnica
+                      key={m}
+                      elegida={medio === m}
+                      onElegir={() => {
+                        setMedio(m);
+                        cerrar();
+                      }}
+                    >
+                      {ETIQUETA_DE_MEDIO[m]}
+                    </OpcionUnica>
+                  ))}
+                </>
+              )}
+            </Desplegable>
           </TarjetaDeFiltros>
 
           {filas.length === 0 ? (
@@ -287,7 +312,7 @@ export function CobrosClient({
                               <>
                                 <span className="tabular-nums">{formatearDiaCorto(f.ultimoCobro.fecha)}</span>
                                 <span className="block text-muted-foreground">
-                                  {MEDIOS[f.ultimoCobro.medio] ?? f.ultimoCobro.medio}
+                                  {etiquetaDeMedio(f.ultimoCobro.medio)}
                                   {f.ultimoCobro.banco ? ` · ${f.ultimoCobro.banco}` : ""}
                                 </span>
                               </>
@@ -419,9 +444,9 @@ function CobroTotalDialog({ fila, onClose, onSaved }: { fila: FilaDeCobro; onClo
         <div className="space-y-1.5">
           <Label htmlFor="ct-medio">Medio</Label>
           <Select id="ct-medio" value={method} onChange={(e) => setMethod(e.target.value)}>
-            {Object.entries(MEDIOS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
+            {MEDIOS_DE_PAGO_ELEGIBLES.map((m) => (
+              <option key={m} value={m}>
+                {ETIQUETA_DE_MEDIO[m]}
               </option>
             ))}
           </Select>

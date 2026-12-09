@@ -1,6 +1,7 @@
 import { eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import type { MedioDePago } from "@/lib/medios-de-pago";
 import { generateInstallmentPlan, recordPayment } from "@/server/billing";
 
 /**
@@ -28,7 +29,7 @@ export type ModoCobranza =
   | {
       kind: "cobrada";
       paidAt: Date;
-      method: "efectivo" | "transferencia" | "tarjeta" | "otro";
+      method: MedioDePago;
     }
   /** Se va a cobrar: plan de N cuotas desde una fecha. */
   | { kind: "plan"; count: number; firstDueDate: Date };

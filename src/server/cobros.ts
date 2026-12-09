@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import type { MedioDePago } from "@/lib/medios-de-pago";
 import {
   armarFilasDeCobro,
   ordenarCobros,
@@ -94,7 +95,7 @@ export async function listarCobros(organizationId: string): Promise<FilaDeCobro[
 
 export type CobroTotalInput = {
   paidAt: Date;
-  method: "efectivo" | "transferencia" | "tarjeta" | "otro";
+  method: MedioDePago;
   receiptNumber?: string | null;
   bank?: string | null;
   notes?: string | null;

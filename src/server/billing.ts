@@ -1,6 +1,7 @@
 import { asc, eq, gte, isNull, lt, sum } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { CURRENCIES, type Currency } from "@/lib/db/schema";
+import type { MedioDePago } from "@/lib/medios-de-pago";
 import { newId } from "@/lib/db/ids";
 import { minorFromDb, splitMinor } from "@/lib/money";
 import { scoped } from "@/lib/db/tenant";
@@ -37,7 +38,7 @@ export type PaymentDto = {
   amount: number;
   currency: Currency;
   paidAt: string;
-  method: "efectivo" | "transferencia" | "tarjeta" | "otro";
+  method: MedioDePago;
   receiptNumber: string | null;
   bank: string | null;
   notes: string | null;
@@ -313,7 +314,7 @@ export type RecordPaymentInput = {
   installmentId?: string | null;
   amount: number;
   paidAt: Date;
-  method: "efectivo" | "transferencia" | "tarjeta" | "otro";
+  method: MedioDePago;
   receiptNumber?: string | null;
   bank?: string | null;
   notes?: string | null;

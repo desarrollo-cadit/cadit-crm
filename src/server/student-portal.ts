@@ -6,6 +6,7 @@ import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { fullName } from "@/lib/utils";
 import type { Currency } from "@/lib/db/schema";
+import type { MedioDePago } from "@/lib/medios-de-pago";
 import { buildClassRow, type ClassRowDto } from "@/server/classes";
 import { installmentStatus, type InstallmentStatus } from "@/server/billing";
 import {
@@ -1522,7 +1523,7 @@ export type StudentAccountEntryDto = {
     amount: number;
     currency: Currency;
     paidAt: string;
-    method: "efectivo" | "transferencia" | "tarjeta" | "otro";
+    method: MedioDePago;
     receiptNumber: string | null;
   }[];
 };

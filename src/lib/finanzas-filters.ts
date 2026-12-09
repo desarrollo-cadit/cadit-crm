@@ -16,15 +16,29 @@ export function coincideFilaDeFinanzas(fila: FilaBuscableDeFinanzas, busqueda: s
 }
 
 /** Cuántas filas se ven y cuántas hay, sumando los bloques de todas las monedas. */
-export function conteoDeFilas<T extends FilaBuscableDeFinanzas>(
+export function conteoDeFilas<T extends FilaBuscableDeFinanzas & { metodo?: string }>(
   bloques: readonly { filas: readonly T[] }[],
-  busqueda: string
+  busqueda: string,
+  medio = ""
 ): { mostrando: number; total: number } {
   let mostrando = 0;
   let total = 0;
   for (const b of bloques) {
     total += b.filas.length;
-    mostrando += b.filas.filter((f) => coincideFilaDeFinanzas(f, busqueda)).length;
+    mostrando += b.filas.filter((f) => coincideFilaDeFinanzas(f, busqueda) && coincideMedio(f, medio)).length;
   }
   return { mostrando, total };
+}
+
+/**
+ * 2026-12-09 — Filtro por medio de pago de la Caja. Vacío = todos. Como la búsqueda,
+ * solo esconde filas: el total del bloque no cambia; el subtotal del medio es otra cifra.
+ */
+export function coincideMedio(fila: { metodo?: string }, medio: string): boolean {
+  return !medio || fila.metodo === medio;
+}
+
+/** Lo cobrado con un medio, dentro de un bloque de una moneda. */
+export function subtotalDelMedio(filas: readonly { metodo?: string; importe: number }[], medio: string): number {
+  return filas.filter((f) => f.metodo === medio).reduce((suma, f) => suma + f.importe, 0);
 }

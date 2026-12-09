@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { notify } from "@/lib/notify";
+import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO_ELEGIBLES } from "@/lib/medios-de-pago";
 
 type Preview = {
   total: number;
@@ -162,10 +163,11 @@ export function BillingBulkPanel({
                   value={metodo}
                   onChange={(e) => setMetodo(e.target.value)}
                 >
-                  <option value="transferencia">Transferencia</option>
-                  <option value="tarjeta">Tarjeta</option>
-                  <option value="efectivo">Efectivo</option>
-                  <option value="otro">Otro</option>
+                  {MEDIOS_DE_PAGO_ELEGIBLES.map((m) => (
+                    <option key={m} value={m}>
+                      {ETIQUETA_DE_MEDIO[m]}
+                    </option>
+                  ))}
                 </Select>
               </label>
             )}

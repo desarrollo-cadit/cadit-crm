@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatAmount } from "@/lib/utils";
+import { etiquetaDeMedio } from "@/lib/medios-de-pago";
 import { ChipDeEstado, GrillaDeMetricas, TituloDeSeccion } from "@/components/portal/campus";
 import {
   EmptyNote,
@@ -222,7 +223,7 @@ export function StudentAccountClient() {
                         {formatAmount(p.amount, p.currency)}
                       </span>
                       <span className="block text-xs text-text-3">
-                        {formatDate(p.paidAt)} · {p.method}
+                        {formatDate(p.paidAt)} · {etiquetaDeMedio(p.method)}
                         {p.receiptNumber && ` · recibo ${p.receiptNumber}`}
                       </span>
                     </span>

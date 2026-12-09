@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { positiveMinorAmount } from "@/lib/money-schema";
+import { MEDIOS_DE_PAGO_ELEGIBLES } from "@/lib/medios-de-pago";
 import { apiError, parseBody, requireCapability } from "@/lib/api";
 import { recordPayment } from "@/server/billing";
 
@@ -13,7 +14,7 @@ const createSchema = z.object({
   /** En centésimos: al menos uno (DV-008). */
   amount: positiveMinorAmount,
   paidAt: z.coerce.date(),
-  method: z.enum(["efectivo", "transferencia", "tarjeta", "otro"]),
+  method: z.enum(MEDIOS_DE_PAGO_ELEGIBLES),
   receiptNumber: z.string().max(60).nullable().optional(),
   bank: z.string().max(120).nullable().optional(),
   notes: z.string().max(4000).nullable().optional(),

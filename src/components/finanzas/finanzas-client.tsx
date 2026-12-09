@@ -15,9 +15,10 @@ import {
 import { VentasPorVendedor } from "@/components/finanzas/ventas-por-vendedor";
 import { formatCalendarDay } from "@/lib/utils";
 import { formatMinorNumber } from "@/lib/money";
+import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO, etiquetaDeMedio, type MedioDePago } from "@/lib/medios-de-pago";
 import type { PestanaFinanzas } from "@/lib/pestanas";
 import { usePestanaEnUrl } from "@/components/use-pestana-en-url";
-import { coincideFilaDeFinanzas, conteoDeFilas } from "@/lib/finanzas-filters";
+import { coincideFilaDeFinanzas, coincideMedio, conteoDeFilas, subtotalDelMedio } from "@/lib/finanzas-filters";
 import {
   Buscador,
   Desplegable,
@@ -68,7 +69,7 @@ type FilaCaja = {
   alumno: string;
   cohorte: string;
   curso: string;
-  metodo: "efectivo" | "transferencia" | "tarjeta" | "otro";
+  metodo: MedioDePago;
   importe: number;
   currency: Currency;
   recibo: string | null;
@@ -120,13 +121,6 @@ type Cierre = {
 };
 
 type Cohorte = { id: string; name: string | null; courseName?: string | null };
-
-const METODO: Record<FilaCaja["metodo"], string> = {
-  efectivo: "Efectivo",
-  transferencia: "Transferencia",
-  tarjeta: "Tarjeta",
-  otro: "Otro",
-};
 
 /**
  * El vocabulario es el de `installmentStatus` (FR-014). No se inventa uno
@@ -210,6 +204,8 @@ export function FinanzasClient({
   const [error, setError] = useState<string | null>(null);
   const [vista, setVista] = usePestanaEnUrl<PestanaFinanzas>(initialTab);
   const [busqueda, setBusqueda] = useState("");
+  // 2026-12-09 — Medio de pago de la Caja ("" = todos).
+  const [medio, setMedio] = useState("");
 
   const meses = mesesDisponibles();
 
@@ -268,14 +264,18 @@ export function FinanzasClient({
     ...(nombreDeGrupo
       ? [{ clave: "grupo", etiqueta: `Grupo: ${nombreDeGrupo}`, quitar: () => setCohortId("") }]
       : []),
+    ...(medio && vista === "caja"
+      ? [{ clave: "medio", etiqueta: `Medio: ${etiquetaDeMedio(medio)}`, quitar: () => setMedio("") }]
+      : []),
   ];
   function limpiarFiltros() {
     setBusqueda("");
     setCohortId("");
+    setMedio("");
   }
   const conteo =
     cierre && vista === "caja"
-      ? { ...conteoDeFilas(cierre.caja, busqueda), sustantivo: { uno: "cobro", varios: "cobros" } }
+      ? { ...conteoDeFilas(cierre.caja, busqueda, medio), sustantivo: { uno: "cobro", varios: "cobros" } }
       : cierre && vista === "devengado"
         ? { ...conteoDeFilas(cierre.devengado, busqueda), sustantivo: { uno: "cuota", varios: "cuotas" } }
         : null;
@@ -365,6 +365,36 @@ export function FinanzasClient({
               </>
             )}
           </Desplegable>
+          {/* El medio solo acota la Caja (los cobros); el devengado son cuotas, no cobros. */}
+          {vista === "caja" && (
+            <Desplegable etiqueta="Medio" valor={medio ? etiquetaDeMedio(medio) : "Todos"} activo={medio !== ""}>
+              {(cerrar) => (
+                <>
+                  <OpcionUnica
+                    elegida={medio === ""}
+                    onElegir={() => {
+                      setMedio("");
+                      cerrar();
+                    }}
+                  >
+                    Todos los medios
+                  </OpcionUnica>
+                  {MEDIOS_DE_PAGO.map((m) => (
+                    <OpcionUnica
+                      key={m}
+                      elegida={medio === m}
+                      onElegir={() => {
+                        setMedio(m);
+                        cerrar();
+                      }}
+                    >
+                      {ETIQUETA_DE_MEDIO[m]}
+                    </OpcionUnica>
+                  ))}
+                </>
+              )}
+            </Desplegable>
+          )}
         </TarjetaDeFiltros>
       </header>
 
@@ -417,10 +447,22 @@ export function FinanzasClient({
                       <h3 className="text-sm font-semibold">
                         Caja en {bloque.currency}
                       </h3>
-                      <span className="text-sm">
-                        <span className="text-text-3">Total {bloque.currency}: </span>
-                        <span className="font-semibold tabular-nums">
-                          {miles(bloque.total, bloque.currency)}
+                      <span className="flex gap-4 text-sm">
+                        {medio && (
+                          <span>
+                            <span className="text-text-3">
+                              {etiquetaDeMedio(medio)} {bloque.currency}:{" "}
+                            </span>
+                            <span className="font-semibold tabular-nums">
+                              {miles(subtotalDelMedio(bloque.filas, medio), bloque.currency)}
+                            </span>
+                          </span>
+                        )}
+                        <span>
+                          <span className="text-text-3">Total {bloque.currency}: </span>
+                          <span className="font-semibold tabular-nums">
+                            {miles(bloque.total, bloque.currency)}
+                          </span>
                         </span>
                       </span>
                     </div>
@@ -436,7 +478,7 @@ export function FinanzasClient({
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {bloque.filas.filter(filtra).map((f) => (
+                        {bloque.filas.filter((f) => filtra(f) && coincideMedio(f, medio)).map((f) => (
                           <TableRow key={f.id} className="hover:bg-subtle">
                             <TableCell className="tabular-nums">
                               {dia(f.fecha)}
@@ -448,7 +490,7 @@ export function FinanzasClient({
                               <Resaltado texto={f.cohorte} busqueda={busqueda} /> ·{" "}
                               <Resaltado texto={f.curso} busqueda={busqueda} />
                             </TableCell>
-                            <TableCell>{METODO[f.metodo]}</TableCell>
+                            <TableCell>{ETIQUETA_DE_MEDIO[f.metodo]}</TableCell>
                             <TableCell className="text-text-3">{f.recibo ?? "—"}</TableCell>
                             <TableCell className="text-right tabular-nums">
                               {miles(f.importe, bloque.currency)}

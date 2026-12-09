@@ -1,5 +1,6 @@
 import { CURRENCIES, type Currency } from "@/lib/db/schema";
 import type { CourseKind } from "@/lib/course-kind";
+import { ETIQUETA_DE_MEDIO, type MedioDePago } from "@/lib/medios-de-pago";
 import { wallClockInZone } from "@/lib/schedule-time";
 import {
   diaCorto,
@@ -377,12 +378,6 @@ export function armarAvisoInscripcion(d: DatosAvisoInscripcion): { subject: stri
   return { subject, html };
 }
 
-export const METODOS_DE_PAGO: Record<"efectivo" | "transferencia" | "tarjeta" | "otro", string> = {
-  efectivo: "Efectivo",
-  transferencia: "Transferencia",
-  tarjeta: "Tarjeta",
-  otro: "Otro",
-};
 
 export type DatosAvisoPago = {
   alumno: string;
@@ -391,7 +386,7 @@ export type DatosAvisoPago = {
   esTaller: boolean;
   amount: number;
   currency: Currency;
-  method: keyof typeof METODOS_DE_PAGO;
+  method: MedioDePago;
   /** Fecha del pago, guardada a medianoche UTC del día. */
   paidAt: Date;
   receiptNumber: string | null;
@@ -416,7 +411,7 @@ export function armarAvisoPago(d: DatosAvisoPago): { subject: string; html: stri
     fila("Alumno", e(d.alumno)),
     fila(d.esTaller ? "Taller" : "Curso", e(curso)),
     fila("Monto", e(importe)),
-    fila("Método", e(METODOS_DE_PAGO[d.method])),
+    fila("Método", e(ETIQUETA_DE_MEDIO[d.method])),
     fila("Fecha del pago", e(diaCorto(d.paidAt))),
     fila("Recibo", d.receiptNumber?.trim() ? e(d.receiptNumber) : "sin recibo"),
     fila("Imputado a", d.cuota !== null ? `Cuota ${d.cuota}` : "A cuenta (sin cuota)"),

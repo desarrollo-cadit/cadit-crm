@@ -2,6 +2,7 @@ import { asc, eq, gte, isNotNull, isNull, lt } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { CURRENCIES, type Currency } from "@/lib/db/schema";
 import { scoped } from "@/lib/db/tenant";
+import type { MedioDePago } from "@/lib/medios-de-pago";
 import { classInstant, monthInZone } from "@/lib/schedule-time";
 import { installmentStatus, type InstallmentStatus } from "@/server/billing";
 
@@ -178,7 +179,7 @@ export function diaEnPeriodo(dia: Date, periodo: Pick<Periodo, "diaDesde" | "dia
  * La forma de las filas
  * ============================================================ */
 
-export type MetodoPago = "efectivo" | "transferencia" | "tarjeta" | "otro";
+export type MetodoPago = MedioDePago;
 
 /** Un pago tal como sale de la base, antes de decidir dónde va. */
 export type PagoDelPeriodo = {

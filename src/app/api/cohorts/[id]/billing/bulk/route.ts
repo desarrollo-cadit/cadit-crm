@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseBody, requireCapability } from "@/lib/api";
+import { MEDIOS_DE_PAGO_ELEGIBLES } from "@/lib/medios-de-pago";
 import {
   applyBillingToBatch,
   enrollmentIdsDeCohorte,
@@ -35,7 +36,7 @@ const bulkSchema = z.discriminatedUnion("kind", [
     kind: z.literal("cobrada"),
     enrollmentIds: z.array(z.string().min(1)).max(500).optional(),
     paidAt: z.coerce.date(),
-    method: z.enum(["efectivo", "transferencia", "tarjeta", "otro"]),
+    method: z.enum(MEDIOS_DE_PAGO_ELEGIBLES),
   }),
   z.object({
     kind: z.literal("plan"),

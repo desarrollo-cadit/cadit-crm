@@ -105,11 +105,13 @@ export function armarFilasDeCobro(filas: readonly FilaFacturacion[]): FilaDeCobr
   return out;
 }
 
-export type FiltrosDeCobros = { busqueda: string; estado: FiltroDeEstado; cohortId: string };
+/** `medio`: el del ÚLTIMO cobro de la venta (vacío o ausente = todos). */
+export type FiltrosDeCobros = { busqueda: string; estado: FiltroDeEstado; cohortId: string; medio?: string };
 
 export function filtrarCobros(filas: readonly FilaDeCobro[], f: FiltrosDeCobros): FilaDeCobro[] {
   return filas.filter((x) => {
     if (f.cohortId && x.cohortId !== f.cohortId) return false;
+    if (f.medio && x.ultimoCobro?.medio !== f.medio) return false;
     if (f.estado === "con_saldo" && x.estado === "pagada") return false;
     if (f.estado !== "todos" && f.estado !== "con_saldo" && x.estado !== f.estado) return false;
     return coincideConBusqueda(f.busqueda, {

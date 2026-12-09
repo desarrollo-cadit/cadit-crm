@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { notify } from "@/lib/notify";
+import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO_ELEGIBLES, etiquetaDeMedio } from "@/lib/medios-de-pago";
 import { formatAmount, formatCalendarDay } from "@/lib/utils";
 import { Modal, useDirty } from "@/components/ui/modal";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -315,7 +316,7 @@ export function BillingPanel({
           {payments.map((p) => (
             <li key={p.id} className="flex items-center gap-2">
               <span className={p.voidedAt ? "line-through" : ""}>
-                {day(p.paidAt)} · {money(p.amount, p.currency)} · {p.method}
+                {day(p.paidAt)} · {money(p.amount, p.currency)} · {etiquetaDeMedio(p.method)}
                 {p.bank ? ` · ${p.bank}` : ""}
                 {p.installmentId
                   ? ` · cuota #${installments.find((i) => i.id === p.installmentId)?.number ?? "?"}`
@@ -554,10 +555,11 @@ function PaymentForm({
               value={method}
               onChange={(e) => setMethod(e.target.value)}
             >
-              <option value="efectivo">Efectivo</option>
-              <option value="transferencia">Transferencia</option>
-              <option value="tarjeta">Tarjeta</option>
-              <option value="otro">Otro</option>
+              {MEDIOS_DE_PAGO_ELEGIBLES.map((m) => (
+                <option key={m} value={m}>
+                  {ETIQUETA_DE_MEDIO[m]}
+                </option>
+              ))}
             </Select>
           </div>
           <div className="space-y-1.5">
