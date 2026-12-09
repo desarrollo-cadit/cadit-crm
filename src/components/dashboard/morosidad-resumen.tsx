@@ -10,6 +10,8 @@ type Currency = "UYU" | "PYG" | "USD";
 export type FilaDeMorosidad = {
   enrollmentId: string;
   contact: { id: string; name: string };
+  /** Si la venta es de una empresa, el deudor es la empresa. */
+  company?: { id: string; name: string } | null;
   overdueAmount: number;
   currency: Currency;
   daysOverdue: number;
@@ -55,7 +57,7 @@ export function TarjetaDeMorosidad({ filas }: { filas: readonly FilaDeMorosidad[
           <ul className="space-y-1.5">
             {filas.slice(0, FILAS_EN_EL_INICIO).map((r) => (
               <li key={r.enrollmentId} className="flex items-center justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate">{r.contact.name}</span>
+                <span className="min-w-0 truncate">{r.company?.name ?? r.contact.name}</span>
                 <span className="shrink-0 tabular-nums text-destructive">
                   {formatAmount(r.overdueAmount, r.currency)} · {r.daysOverdue}{" "}
                   {r.daysOverdue === 1 ? "día" : "días"}

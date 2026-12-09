@@ -111,6 +111,7 @@ export const HERRAMIENTAS: readonly HerramientaMcp[] = [
           inscripcionId: r.enrollmentId,
           contactoId: r.contact.id,
           alumno: r.contact.name,
+          ...(r.company ? { empresa: r.company.name } : {}),
           grupo: r.cohort.name,
           cuotasVencidas: r.overdueCount,
           adeudado: importe(r.overdueAmount, r.currency),

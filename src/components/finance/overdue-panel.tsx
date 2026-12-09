@@ -21,6 +21,8 @@ type Currency = "UYU" | "PYG" | "USD";
 type OverdueRow = {
   enrollmentId: string;
   contact: { id: string; name: string };
+  /** La empresa a la que se le facturó: si la hay, la deuda es suya. */
+  company?: { id: string; name: string } | null;
   cohort: { id: string; name: string };
   overdueCount: number;
   overdueAmount: number;
@@ -70,7 +72,7 @@ export function OverduePanel() {
         <div>
           <h2 className="text-sm font-semibold">Morosidad</h2>
           <p className="text-xs text-muted-foreground">
-            Cuotas vencidas y sin saldar, de mayor a menor atraso.
+            Cuotas vencidas y sin saldar, y ventas de empresa facturadas sin cobrar, de mayor a menor atraso.
           </p>
         </div>
         <div className="space-y-1">
@@ -96,7 +98,7 @@ export function OverduePanel() {
                 {formatAmount(c.overdueTotal, c.currency)}
               </p>
               <p className="text-xs text-muted-foreground">
-                {c.enrollments} {c.enrollments === 1 ? "alumno" : "alumnos"} · {c.currency}
+                {c.enrollments} {c.enrollments === 1 ? "deudor" : "deudores"} · {c.currency}
               </p>
             </div>
           ))}
@@ -112,7 +114,7 @@ export function OverduePanel() {
           <Table conScroll>
             <TableHeader fijo>
               <TableRow>
-                <TableHead>Alumno</TableHead>
+                <TableHead>Deudor</TableHead>
                 <TableHead>Grupo</TableHead>
                 <TableHead className="text-right">Vencido</TableHead>
                 <TableHead className="text-center">Cuotas</TableHead>
@@ -122,7 +124,18 @@ export function OverduePanel() {
             <TableBody>
               {data.rows.map((r) => (
                 <TableRow key={r.enrollmentId}>
-                  <TableCell className="font-medium">{r.contact.name}</TableCell>
+                  <TableCell className="font-medium">
+                    {r.company ? (
+                      <>
+                        {r.company.name}
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          Titular de la venta: {r.contact.name}
+                        </span>
+                      </>
+                    ) : (
+                      r.contact.name
+                    )}
+                  </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
                     <Link href={`/cohorts/${r.cohort.id}`} className="hover:underline">
                       {r.cohort.name}

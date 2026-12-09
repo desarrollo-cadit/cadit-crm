@@ -1,4 +1,4 @@
-import { asc, eq, gte, isNull, lt, sum } from "drizzle-orm";
+import { asc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql, sum } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { CURRENCIES, type Currency } from "@/lib/db/schema";
 import type { MedioDePago } from "@/lib/medios-de-pago";
@@ -6,7 +6,7 @@ import { newId } from "@/lib/db/ids";
 import { minorFromDb, splitMinor } from "@/lib/money";
 import { scoped } from "@/lib/db/tenant";
 import { avisarAAdministracion } from "@/server/billing-notices-queue";
-import { MENSAJE_CUBIERTA, estaCubierta } from "@/lib/venta-empresa";
+import { MENSAJE_CUBIERTA, estaCubierta, vencimientoDeVentaSinPlan } from "@/lib/venta-empresa";
 
 /**
  * 008 — Cobranza: plan de cuotas y registro de pagos.
@@ -598,6 +598,8 @@ export async function replaceInstallmentPlan(
 export type OverdueRow = {
   enrollmentId: string;
   contact: { id: string; name: string };
+  /** 2026-12-09 — La empresa a la que se le facturó, si la venta es de una empresa; la deuda es suya. */
+  company: { id: string; name: string } | null;
   cohort: { id: string; name: string };
   overdueCount: number;
   overdueAmount: number;
@@ -641,12 +643,15 @@ export async function listOverdue(
       contactId: schema.contact.id,
       firstName: schema.contact.firstName,
       lastName: schema.contact.lastName,
+      companyId: schema.company.id,
+      companyName: schema.company.legalName,
     })
     .from(schema.installment)
     .innerJoin(schema.enrollment, eq(schema.installment.enrollmentId, schema.enrollment.id))
     .innerJoin(schema.cohort, eq(schema.enrollment.cohortId, schema.cohort.id))
     .innerJoin(schema.course, eq(schema.cohort.courseId, schema.course.id))
     .innerJoin(schema.contact, eq(schema.enrollment.contactId, schema.contact.id))
+    .leftJoin(schema.company, eq(schema.enrollment.companyId, schema.company.id))
     .where(
       scoped(
         schema.installment.organizationId,
@@ -696,6 +701,7 @@ export async function listOverdue(
         id: r.contactId,
         name: [r.firstName, r.lastName].filter(Boolean).join(" "),
       },
+      company: r.companyId && r.companyName ? { id: r.companyId, name: r.companyName } : null,
       cohort: { id: r.cohortId, name: r.cohortName ?? r.courseName },
       overdueCount: (existing?.overdueCount ?? 0) + 1,
       overdueAmount: (existing?.overdueAmount ?? 0) + balance,
@@ -703,6 +709,89 @@ export async function listOverdue(
       oldestDueDate: oldest.toISOString(),
       daysOverdue: Math.floor((now.getTime() - oldest.getTime()) / DAY_MS),
     });
+  }
+
+  /**
+   * 2026-12-09 — Ventas de EMPRESA facturadas, sin plan de cuotas y con saldo. No
+   * tienen cuota que venza, así que antes no figuraban nunca: el vencimiento es el
+   * día de la factura más el plazo de la empresa (`vencimientoDeVentaSinPlan`). Las
+   * cubiertas no entran: la venta es de la titular. Y es la empresa la que debe.
+   */
+  const sinPlan = await db
+    .select({
+      enrollmentId: schema.enrollment.id,
+      amount: schema.enrollment.amount,
+      currency: schema.enrollment.currency,
+      invoiceDate: schema.enrollment.invoiceDate,
+      invoiceRecordedAt: schema.enrollment.invoiceRecordedAt,
+      contactId: schema.contact.id,
+      firstName: schema.contact.firstName,
+      lastName: schema.contact.lastName,
+      cohortId: schema.cohort.id,
+      cohortName: schema.cohort.name,
+      courseName: schema.course.name,
+      companyId: schema.company.id,
+      companyName: schema.company.legalName,
+      terms: schema.company.paymentTerms,
+      termDays: schema.company.paymentTermDays,
+    })
+    .from(schema.enrollment)
+    .innerJoin(schema.cohort, eq(schema.enrollment.cohortId, schema.cohort.id))
+    .innerJoin(schema.course, eq(schema.cohort.courseId, schema.course.id))
+    .innerJoin(schema.contact, eq(schema.enrollment.contactId, schema.contact.id))
+    .innerJoin(schema.company, eq(schema.enrollment.companyId, schema.company.id))
+    .where(
+      scoped(
+        schema.enrollment.organizationId,
+        organizationId,
+        isNull(schema.enrollment.parentEnrollmentId),
+        isNull(schema.enrollment.billingEnrollmentId),
+        isNull(schema.contact.archivedAt),
+        gt(schema.enrollment.amount, 0),
+        isNotNull(schema.enrollment.invoiceNumber),
+        sql`btrim(${schema.enrollment.invoiceNumber}) <> ''`,
+        sql`not exists (select 1 from ${schema.installment} where ${schema.installment.enrollmentId} = ${schema.enrollment.id} and ${schema.installment.canceledAt} is null)`,
+        filters.cohortId ? eq(schema.cohort.id, filters.cohortId) : undefined
+      )
+    );
+  if (sinPlan.length > 0) {
+    const pagos = await db
+      .select({ enrollmentId: schema.payment.enrollmentId, total: sum(schema.payment.amount) })
+      .from(schema.payment)
+      .where(
+        scoped(
+          schema.payment.organizationId,
+          organizationId,
+          isNull(schema.payment.voidedAt),
+          inArray(
+            schema.payment.enrollmentId,
+            sinPlan.map((v) => v.enrollmentId)
+          )
+        )
+      )
+      .groupBy(schema.payment.enrollmentId);
+    const pagadoPorVenta = new Map(pagos.map((p) => [p.enrollmentId, minorFromDb(p.total)] as const));
+    for (const v of sinPlan) {
+      const saldo = (v.amount ?? 0) - (pagadoPorVenta.get(v.enrollmentId) ?? 0);
+      const vence = vencimientoDeVentaSinPlan({
+        invoiceDate: v.invoiceDate,
+        invoiceRecordedAt: v.invoiceRecordedAt,
+        terms: v.terms,
+        days: v.termDays,
+      });
+      if (saldo <= 0 || !vence || vence >= now) continue;
+      byEnrollment.set(v.enrollmentId, {
+        enrollmentId: v.enrollmentId,
+        contact: { id: v.contactId, name: [v.firstName, v.lastName].filter(Boolean).join(" ") },
+        company: { id: v.companyId, name: v.companyName },
+        cohort: { id: v.cohortId, name: v.cohortName ?? v.courseName },
+        overdueCount: 1,
+        overdueAmount: saldo,
+        currency: v.currency,
+        oldestDueDate: vence.toISOString(),
+        daysOverdue: Math.floor((now.getTime() - vence.getTime()) / DAY_MS),
+      });
+    }
   }
 
   const min = filters.minDaysOverdue ?? 0;

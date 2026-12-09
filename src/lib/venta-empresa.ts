@@ -12,6 +12,30 @@
  * una cubierta), la inscripción y la pantalla de Facturación.
  */
 
+/**
+ * 2026-12-09 — El día en que vence una venta de empresa FACTURADA y sin plan de
+ * cuotas (sin cuotas no hay vencimiento que mirar): el día de la factura más el
+ * plazo de la empresa (crédito a N días; contado o sin dato, el mismo día). Una
+ * factura vieja sin fecha usa el día en que se anotó el número. Sin ninguna de las
+ * dos devuelve `null`: no se inventa una deuda.
+ */
+export function vencimientoDeVentaSinPlan(f: {
+  /** AAAA-MM-DD, tal como se guarda. */
+  invoiceDate: string | null;
+  invoiceRecordedAt: Date | null;
+  terms: "contado" | "credito" | null;
+  days: number | null;
+}): Date | null {
+  const base = f.invoiceDate
+    ? new Date(`${f.invoiceDate}T00:00:00.000Z`)
+    : f.invoiceRecordedAt
+      ? new Date(Date.UTC(f.invoiceRecordedAt.getUTCFullYear(), f.invoiceRecordedAt.getUTCMonth(), f.invoiceRecordedAt.getUTCDate()))
+      : null;
+  if (!base || Number.isNaN(base.getTime())) return null;
+  const plazo = f.terms === "credito" ? (f.days ?? 0) : 0;
+  return new Date(base.getTime() + plazo * 86_400_000);
+}
+
 export const MENSAJE_CUBIERTA =
   "Esta inscripción está cubierta por la venta de su empresa: el total, las cuotas y los pagos se gestionan en la venta de la empresa, no por persona.";
 
