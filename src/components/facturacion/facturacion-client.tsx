@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Download, Receipt } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, Printer, Receipt } from "lucide-react";
+import { imprimirListado } from "@/lib/listado-imprimible";
+import { listadoDeFacturacion } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -460,6 +462,18 @@ export function FacturacionClient({
     URL.revokeObjectURL(url);
   }
 
+
+  /** Prints exactly what the table shows now (tab + filters applied). */
+  function imprimir() {
+    imprimirListado(
+      listadoDeFacturacion(
+        visibles,
+        estado,
+        filtrosActivos.map((f) => f.etiqueta),
+        new Date().toLocaleString("es-UY")
+      )
+    );
+  }
 
   /** Cobro de la venta: cuánto va pagado y cómo viene el plan (de las cuotas y pagos de Cobranza). */
   function celdaDeCobro(f: FilaFacturacion, ventaEnBloque: boolean) {
@@ -922,10 +936,16 @@ export function FacturacionClient({
             encendida={(k) => estado === k}
             onElegir={setEstado}
           />
-          <Button variant="outline" size="sm" disabled={visibles.length === 0} onClick={exportar}>
-            <Download className="mr-1.5 h-4 w-4" />
-            Exportar CSV
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" disabled={visibles.length === 0} onClick={imprimir}>
+              <Printer className="mr-1.5 h-4 w-4" />
+              Imprimir
+            </Button>
+            <Button variant="outline" size="sm" disabled={visibles.length === 0} onClick={exportar}>
+              <Download className="mr-1.5 h-4 w-4" />
+              Exportar CSV
+            </Button>
+          </div>
         </div>
 
         <TarjetaDeFiltros

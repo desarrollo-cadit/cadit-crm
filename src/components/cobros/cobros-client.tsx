@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, HandCoins } from "lucide-react";
+import { ChevronDown, ChevronRight, HandCoins, Printer } from "lucide-react";
+import { imprimirListado } from "@/lib/listado-imprimible";
+import { listadoDeCobros } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
 import {
   Buscador,
@@ -136,12 +138,31 @@ export function CobrosClient({
             Seguimiento de los cobros de cada venta: monto acordado, monto cobrado y saldo. La factura se gestiona en Facturación.
           </p>
         </div>
-        <Segmentado<FiltroDeEstado>
-          etiqueta="Estado del cobro"
-          opciones={FILTRO_DE_ESTADO}
-          encendida={(k) => estado === k}
-          onElegir={setEstado}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={visibles.length === 0}
+            onClick={() =>
+              imprimirListado(
+                listadoDeCobros(
+                  visibles,
+                  filtrosActivos.map((f) => f.etiqueta),
+                  new Date().toLocaleString("es-UY")
+                )
+              )
+            }
+          >
+            <Printer className="mr-1.5 h-4 w-4" />
+            Imprimir
+          </Button>
+          <Segmentado<FiltroDeEstado>
+            etiqueta="Estado del cobro"
+            opciones={FILTRO_DE_ESTADO}
+            encendida={(k) => estado === k}
+            onElegir={setEstado}
+          />
+        </div>
       </header>
 
       {error && (
