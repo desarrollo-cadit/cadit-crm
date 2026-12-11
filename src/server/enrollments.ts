@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, sql }from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { MENSAJE_CUBIERTA, estaCubierta } from "@/lib/venta-empresa";
 import { titularParaSumar } from "@/server/venta-empresa";
+import { recordPayment, type RecordPaymentInput } from "@/server/billing";
 import { getDb, schema } from "@/lib/db";
 import type { Currency } from "@/lib/db/schema";
 import { newId } from "@/lib/db/ids";
@@ -82,6 +83,14 @@ export type CreateEnrollmentInput = {
   installments?: number | null;
   paymentNotes?: string | null;
   invoiceNumber?: string | null;
+  /**
+   * The student already paid: recorded through `recordPayment`, on account (no
+   * installment exists yet). The route asks for `cobranza.registrar`.
+   */
+  payment?: Pick<
+    RecordPaymentInput,
+    "amount" | "paidAt" | "method" | "bank" | "receiptNumber" | "recordedBy"
+  > | null;
   /** La empresa PROPIA que emitió la factura: obligatoria si hay `invoiceNumber`. */
   issuingCompanyId?: string | null;
   /** El día en que se emitió la factura (`AAAA-MM-DD`): obligatorio si hay `invoiceNumber`. */
@@ -119,7 +128,12 @@ type CodigoDeEmisora =
 
 export type CreateEnrollmentResult =
   | { ok: true; enrollment: EnrollmentCommercialDto }
-  | { ok: false; status: 422; code: "invalid_body" | "seller_required" | CodigoDeEmisora; message: string }
+  | {
+      ok: false;
+      status: 422;
+      code: "invalid_body" | "seller_required" | "cubierta_por_empresa" | CodigoDeEmisora;
+      message: string;
+    }
   /** 2026-10-21 — Teléfono o correo de otro contacto: se nombra para poder usarlo. */
   | { ok: false; status: 409; code: "duplicate"; message: string; duplicado: ContactoDuplicado };
 
@@ -240,6 +254,22 @@ export async function createEnrollment(
     }
   }
 
+  // 2026-11-06 — ¿Se suma a la venta de la empresa que ya hay en el grupo?
+  const titularDeEmpresa =
+    input.sumarAVentaDeEmpresa && input.companyId && !input.parentEnrollmentId
+      ? await titularParaSumar(organizationId, input.companyId, input.cohortId)
+      : null;
+
+  // A covered student has no payments of their own. Rejected before writing.
+  if (titularDeEmpresa && input.payment) {
+    return {
+      ok: false,
+      status: 422,
+      code: "cubierta_por_empresa",
+      message: "Este alumno se suma a la venta de la empresa: el pago se registra en esa venta.",
+    };
+  }
+
   let contactId: string;
   let nationalIdForRecord: string | null;
 
@@ -314,12 +344,6 @@ export async function createEnrollment(
       message: "La organización no tiene etapas abiertas",
     };
   }
-
-  // 2026-11-06 — ¿Se suma a la venta de la empresa que ya hay en el grupo?
-  const titularDeEmpresa =
-    input.sumarAVentaDeEmpresa && input.companyId && !input.parentEnrollmentId
-      ? await titularParaSumar(organizationId, input.companyId, input.cohortId)
-      : null;
 
   /**
    * Promociones — el monto y la promoción con los que nace la inscripción. Un
@@ -398,6 +422,15 @@ export async function createEnrollment(
   // inscripción se guarda igual: el faltante se ve en la cohorte y en
   // Licencias. Las hijas automáticas las reciben en `inscribirEnModulos`.
   await sincronizarLicenciasDelGrupo(organizationId, [creada.id]);
+
+  if (input.payment) {
+    const pago = await recordPayment(organizationId, creada.id, {
+      ...input.payment,
+      avisoInterno: opts.avisoInterno,
+    });
+    // Throwing (not returning) rolls the enrollment back with it.
+    if (!pago.ok) throw new Error(pago.message);
+  }
 
   // 041 — Una VENTA (madre con cohorte, no taller) le avisa a su VENDEDOR
   // (Administración ya no lo recibe, 2026-12-03): encolada acá, mandada tras el commit.

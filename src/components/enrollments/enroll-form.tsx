@@ -6,6 +6,7 @@ import type { CohortDto, CompanyDto, ContactDto } from "@/lib/types";
 import { formatCalendarDay } from "@/lib/utils";
 import { formatAmount } from "@/lib/money";
 import { leyendaDePromo } from "@/lib/promociones";
+import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO_ELEGIBLES } from "@/lib/medios-de-pago";
 import { cohortesInscribibles, etiquetaDeCohorte } from "@/lib/cohortes-inscribibles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -99,6 +100,15 @@ export function EnrollForm({
   /** El día real en que se emitió la factura; sin prellenar. */
   const [invoiceDate, setInvoiceDate] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
+  // "Already paid": records a payment in the same request. Offered only to
+  // whoever holds `cobranza.registrar` (the enroll-price route says so).
+  const [canRegisterPayment, setCanRegisterPayment] = useState(false);
+  const [alreadyPaid, setAlreadyPaid] = useState(false);
+  /** `null` = untouched: the paid amount follows the enrollment amount. */
+  const [paidAmount, setPaidAmount] = useState<number | null>(null);
+  const [paidAt, setPaidAt] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [bank, setBank] = useState("");
   const [sellerId, setSellerId] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [newCompanyName, setNewCompanyName] = useState("");
@@ -161,6 +171,7 @@ export function EnrollForm({
       const res = await fetch(`/api/cohorts/${cohorteElegida}/enroll-price`).catch(() => null);
       if (!res?.ok || !vigente) return;
       const data = (await res.json()) as {
+        canRegisterPayment?: boolean;
         price: {
           list: number;
           final: number;
@@ -168,7 +179,9 @@ export function EnrollForm({
           promotion: { id: string; name: string; discountPct: number | null; endsOn: string } | null;
         } | null;
       };
-      if (!vigente || !data.price?.promotion) return;
+      if (!vigente) return;
+      setCanRegisterPayment(Boolean(data.canRegisterPayment));
+      if (!data.price?.promotion) return;
       const precio = data.price;
       setPromoPrice({ ...precio, promotion: precio.promotion! });
       // Solo precarga si todavía no se cargó un monto a mano.
@@ -230,10 +243,18 @@ export function EnrollForm({
     issuingCompanyId,
     invoiceDate,
     receiptNumber,
+    alreadyPaid,
+    paidAmount,
+    paidAt,
+    paymentMethod,
+    bank,
     sellerId,
     companyId,
     newCompanyName,
   });
+
+  // A student covered by a company sale has no payments of their own.
+  const recordsPayment = canRegisterPayment && alreadyPaid && !sumaAVenta;
 
   async function addCompany() {
     const legalName = newCompanyName.trim();
@@ -298,6 +319,11 @@ export function EnrollForm({
       return;
     }
 
+    if (recordsPayment && (!(paidAmount ?? amount) || !paidAt || !paymentMethod)) {
+      setError("Para registrar el pago faltan el monto, la fecha o el medio de pago.");
+      return;
+    }
+
     setSaving(true);
     const payload = {
       cohortId: targetCohortId,
@@ -325,6 +351,15 @@ export function EnrollForm({
       issuingCompanyId: invoiceNumber.trim() ? issuingCompanyId || null : undefined,
       invoiceDate: invoiceNumber.trim() ? invoiceDate || null : undefined,
       receiptNumber: receiptNumber.trim() || null,
+      payment: recordsPayment
+        ? {
+            amount: paidAmount ?? amount,
+            paidAt,
+            method: paymentMethod,
+            bank: bank.trim() || null,
+            receiptNumber: receiptNumber.trim() || null,
+          }
+        : undefined,
       sellerId: sellerId || null,
       companyId: companyId || null,
       licenseEmail: licenseEmail.trim() || null,
@@ -624,6 +659,60 @@ export function EnrollForm({
               />
             </div>
           </div>
+
+          {canRegisterPayment && !sumaAVenta && (
+            <div className="space-y-3 rounded-md border p-3">
+              <label className="flex items-center gap-2 text-sm font-medium">
+                <input
+                  type="checkbox"
+                  checked={alreadyPaid}
+                  onChange={(e) => setAlreadyPaid(e.target.checked)}
+                />
+                El alumno ya pagó
+              </label>
+              {alreadyPaid && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="enr-paid-amount">Monto pagado *</Label>
+                    <MoneyInput
+                      id="enr-paid-amount"
+                      value={paidAmount ?? amount}
+                      onChange={setPaidAmount}
+                      currency={currency}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="enr-paid-at">Fecha del pago *</Label>
+                    <Input id="enr-paid-at" type="date" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="enr-paid-method">Medio de pago *</Label>
+                    <Select
+                      id="enr-paid-method"
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value)}
+                    >
+                      <option value="">Elegí el medio</option>
+                      {MEDIOS_DE_PAGO_ELEGIBLES.map((m) => (
+                        <option key={m} value={m}>
+                          {ETIQUETA_DE_MEDIO[m]}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="enr-paid-bank">Banco</Label>
+                    <Input
+                      id="enr-paid-bank"
+                      value={bank}
+                      maxLength={120}
+                      onChange={(e) => setBank(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="enr-payment-notes">Observaciones de pago</Label>

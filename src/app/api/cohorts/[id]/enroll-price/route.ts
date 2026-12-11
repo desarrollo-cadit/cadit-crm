@@ -1,4 +1,5 @@
 import { apiError, requireCapability } from "@/lib/api";
+import { sessionCapabilities } from "@/lib/capabilities";
 import { precioDeInscripcion } from "@/server/promotion-pricing";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,10 @@ export const GET = requireCapability(
   async (session, _req: Request, ctx: Params) => {
     const { id } = await ctx.params;
     if (!id) return apiError(404, "not_found", "Grupo no encontrado");
-    return Response.json({ price: await precioDeInscripcion(session.organizationId, id) });
+    return Response.json({
+      price: await precioDeInscripcion(session.organizationId, id),
+      // The form only offers "already paid" to whoever may record payments.
+      canRegisterPayment: sessionCapabilities(session).includes("cobranza.registrar"),
+    });
   }
 );

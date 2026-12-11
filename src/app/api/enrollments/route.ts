@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { contactoNuevoSchema, correoNullable } from "@/lib/contact-identity";
 import { respuestaDeDuplicado } from "@/server/contact-duplicates";
-import { minorAmount } from "@/lib/money-schema";
+import { minorAmount, positiveMinorAmount } from "@/lib/money-schema";
+import { MEDIOS_DE_PAGO_ELEGIBLES } from "@/lib/medios-de-pago";
+import { sessionCapabilities } from "@/lib/capabilities";
 import { CURRENCIES } from "@/lib/db/schema";
 import { apiError, parseBody, requireCapability } from "@/lib/api";
 import { createEnrollment } from "@/server/enrollments";
@@ -59,6 +61,18 @@ const createSchema = z.object({
    * forma.
    */
   parentEnrollmentId: z.string().min(1).nullable().optional(),
+  /** The student already paid: also needs `cobranza.registrar`. */
+  payment: z
+    .object({
+      /** Minor units, at least one. */
+      amount: positiveMinorAmount,
+      paidAt: z.coerce.date(),
+      method: z.enum(MEDIOS_DE_PAGO_ELEGIBLES),
+      bank: z.string().max(120).nullable().optional(),
+      receiptNumber: z.string().max(60).nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 });
 
 // 005 (T019, US2, contracts/enrollments.md) — alta comercial de una
@@ -72,7 +86,15 @@ export const POST = requireCapability(
   const body = await parseBody(req, createSchema);
   if (!body.ok) return body.response;
 
-  const result = await createEnrollment(session.organizationId, body.data);
+  const { payment, ...data } = body.data;
+  if (payment && !sessionCapabilities(session).includes("cobranza.registrar")) {
+    return apiError(403, "forbidden", "No tenés permiso para registrar pagos.");
+  }
+
+  const result = await createEnrollment(session.organizationId, {
+    ...data,
+    payment: payment ? { ...payment, recordedBy: session.userId } : null,
+  });
   if (!result.ok) {
     // 2026-10-21 — 409 con el contacto existente: la pantalla ofrece usarlo.
     if (result.status === 409) return respuestaDeDuplicado(result.duplicado);
