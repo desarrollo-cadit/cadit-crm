@@ -45,6 +45,11 @@ export type ModuloDe = {
   name: string;
   startDate: string | null;
   endDate: string | null;
+  /**
+   * Las etapas que el programa ya tiene (una por lugar). Con ellas se puede
+   * crear el módulo como RAMA PARALELA de una etapa: comparte su `position`.
+   */
+  etapas?: { position: number; label: string }[];
 };
 
 type Tipo = "comun" | "especializacion";
@@ -91,6 +96,8 @@ export function CohortForm({
   const [origenDelModulo, setOrigenDelModulo] = useState<"nuevo" | "existente">("nuevo");
   const [nombreDelModulo, setNombreDelModulo] = useState("");
   const moduloNuevo = Boolean(moduloDe) && origenDelModulo === "nuevo";
+  /** "" = al final del programa; un número = rama paralela de la etapa con esa `position`. */
+  const [lugarDelModulo, setLugarDelModulo] = useState("");
   /**
    * 032 — Los cursos de tipo módulo no se ofrecen al crear una cohorte común
    * (se pueden mostrar a pedido). En el alta de un módulo sí: "Curso
@@ -514,7 +521,12 @@ export function CohortForm({
      * declara si es especialización; la coherencia la decide el servidor.
      */
     const arbol = moduloDe
-      ? { parentCohortId: moduloDe.id }
+      ? {
+          parentCohortId: moduloDe.id,
+          // Rama paralela: misma `position` que la etapa elegida. Sin elegir,
+          // el servidor lo pone al final.
+          ...(lugarDelModulo !== "" ? { position: Number(lugarDelModulo) } : {}),
+        }
       : esModulo
         ? {}
         : { isSpecialization: esEspecializacion };
@@ -737,6 +749,30 @@ export function CohortForm({
                 {moduloNuevo
                   ? "Una etapa propia del programa. Se crea con este nombre, sin atarla a ningún curso del catálogo."
                   : "El módulo se dicta como un grupo de un curso que ya tenés cargado."}
+              </p>
+            </div>
+          )}
+
+          {moduloDe && (moduloDe.etapas?.length ?? 0) > 0 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="module-place">Lugar en el programa</Label>
+              <select
+                id="module-place"
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm"
+                value={lugarDelModulo}
+                onChange={(e) => setLugarDelModulo(e.target.value)}
+              >
+                <option value="">Etapa nueva, al final del programa</option>
+                {moduloDe.etapas!.map((e) => (
+                  <option key={e.position} value={String(e.position)}>
+                    Rama paralela de {e.label}
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">
+                {lugarDelModulo === ""
+                  ? "Queda como una etapa más, con el número siguiente."
+                  : "Comparte el número de esa etapa: cada alumno cursa una sola de sus ramas."}
               </p>
             </div>
           )}

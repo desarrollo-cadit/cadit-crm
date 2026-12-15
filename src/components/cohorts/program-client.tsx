@@ -480,6 +480,10 @@ export function ProgramClient({
         name: data.name,
         startDate: data.startDate || null,
         endDate: data.endDate,
+        // El número es el de la etapa (como en la grilla): las que no tienen lugar no cuentan.
+        etapas: etapas
+          .filter((e) => e[0]!.position !== null)
+          .map((e, i) => ({ position: e[0]!.position!, label: `Módulo ${i + 1}` })),
       }}
       onClose={() => setCatalogo(null)}
       onSaved={(info) => {
@@ -487,7 +491,7 @@ export function ProgramClient({
         // Mismo id que el "Cohorte guardada." del formulario: lo reemplaza.
         // 034 (FR-001) — y dice cuántos alumnos entraron solos al módulo.
         const n = info?.autoEnrolled ?? 0;
-        notify.success("Módulo agregado al final de la especialización.", {
+        notify.success("Módulo agregado a la especialización.", {
           id: "cohorte-guardada",
           description:
             n > 0
