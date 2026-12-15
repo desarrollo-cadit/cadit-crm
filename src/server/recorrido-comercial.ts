@@ -1,4 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
+import { etapasSinCursarPorMadre } from "@/server/disciplinas";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import type { CourseKind } from "@/lib/course-kind";
@@ -94,6 +95,11 @@ export type PiezasDelRecorrido = {
    */
   resultadosFinales: readonly { enrollmentId: string; result: ResultadoFinal }[];
   reloj: RelojDeAsistencia;
+  /**
+   * 2026-12-15 — Por madre, cuántas etapas con ramas (disciplinas) no cursa en
+   * ninguna: esa etapa no está aprobada por omisión. Omitido = ninguna.
+   */
+  etapasSinCursar?: ReadonlyMap<string, number>;
 };
 
 function agrupar<T>(filas: readonly T[], clave: (f: T) => string): Map<string, T[]> {
@@ -143,7 +149,8 @@ export function armarCursadasComerciales(p: PiezasDelRecorrido): CursadaComercia
     if (hijas.length > 0) {
       return {
         state: programaConfirmado(
-          hijas.map((h) => (sinResultadoDe(h.enrollment.id) ? null : (confirmado.get(h.enrollment.id) ?? null)))
+          hijas.map((h) => (sinResultadoDe(h.enrollment.id) ? null : (confirmado.get(h.enrollment.id) ?? null))),
+          p.etapasSinCursar?.get(enrollmentId) ?? 0
         ).state,
         sinResultado: hijas.some((h) => sinResultadoDe(h.enrollment.id)),
       };
@@ -200,6 +207,7 @@ export function armarCursadasComerciales(p: PiezasDelRecorrido): CursadaComercia
       stageKind,
       nuncaDictada: p.noDictadas.has(enrollment.id),
       aprobacion: state,
+      etapasSinCursar: p.etapasSinCursar?.get(enrollment.id) ?? 0,
       certificadoVigente: certificadoVigente.has(enrollment.id),
       sellerId: enrollment.sellerId ?? null,
       companyId: enrollment.companyId ?? null,
@@ -332,7 +340,16 @@ export async function cargarCursadasComerciales(
       .where(scoped(fr.organizationId, organizationId, porContacto ? inArray(fr.enrollmentId, enrollmentIds) : undefined)),
   ]);
 
+  const etapasSinCursar = await etapasSinCursarPorMadre(
+    organizationId,
+    conGrupo
+      // Solo las madres con módulos: una cursada simple no tiene etapas con ramas.
+      .filter((f) => f.parentEnrollmentId === null && conGrupo.some((h) => h.parentEnrollmentId === f.id))
+      .map((f) => ({ enrollmentId: f.id, cohortId: f.cohortId }))
+  );
+
   return armarCursadasComerciales({
+    etapasSinCursar,
     inscripciones: conGrupo.map((f) => ({
       enrollment: {
         id: f.id,

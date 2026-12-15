@@ -23,6 +23,7 @@ import { MoneyInput } from "@/components/ui/money-input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RecorridoGrid } from "@/components/cohorts/recorrido-grid";
+import { DisciplinasPanel } from "@/components/cohorts/disciplinas-panel";
 import { ModuleEnrollmentBanner } from "@/components/cohorts/module-enrollment-banner";
 import { notify } from "@/lib/notify";
 
@@ -144,6 +145,7 @@ export function ProgramClient({
   canEditAcademic,
   canEditEnrollments,
   canEditGrading,
+  canAssignDisciplines = false,
 }: {
   cohortId: string;
   /**
@@ -160,6 +162,8 @@ export function ProgramClient({
    * porque lo que cambia es si el alumno aprueba, no quién pasó lista.
    */
   canEditGrading: boolean;
+  /** `disciplinas.asignar` — asignar o mover a cada alumno a una disciplina de una etapa con ramas. */
+  canAssignDisciplines?: boolean;
 }) {
   const [data, setData] = useState<Programa | null>(null);
   const [cohorts, setCohorts] = useState<CohortOption[]>([]);
@@ -183,6 +187,16 @@ export function ProgramClient({
   const [reordenando, setReordenando] = useState(false);
   /** 034 — Cada recarga del programa vuelve a pedir el faltante de inscripciones. */
   const [version, setVersion] = useState(0);
+  /** Los módulos agrupados por ETAPA: las ramas de una bifurcación comparten `position`. */
+  const etapas = useMemo(() => {
+    const grupos: Modulo[][] = [];
+    for (const m of data?.modules ?? []) {
+      const ultimo = grupos[grupos.length - 1];
+      if (m.position !== null && ultimo && ultimo[0]!.position === m.position) ultimo.push(m);
+      else grupos.push([m]);
+    }
+    return grupos;
+  }, [data]);
 
   /**
    * Abre el formulario en modo módulo. Los tres listados se piden juntos y
@@ -218,10 +232,13 @@ export function ProgramClient({
    */
   async function mover(indice: number, delta: -1 | 1) {
     if (!data) return;
+    // 2026-12-15 — Se mueve la ETAPA entera: las disciplinas de una bifurcación
+    // viajan juntas y siguen compartiendo lugar.
     const destino = indice + delta;
-    if (destino < 0 || destino >= data.modules.length) return;
-    const orden = data.modules.map((m) => m.cohortId);
-    [orden[indice], orden[destino]] = [orden[destino]!, orden[indice]!];
+    if (destino < 0 || destino >= etapas.length) return;
+    const lista = etapas.map((e) => e.map((m) => m.cohortId));
+    [lista[indice], lista[destino]] = [lista[destino]!, lista[indice]!];
+    const orden = lista.flat();
 
     setReordenando(true);
     const res = await fetch(`/api/cohorts/${cohortId}/modules/order`, {
@@ -529,6 +546,14 @@ export function ProgramClient({
         </div>
       ) : null}
 
+      {/* 2026-12-15 — Las etapas con disciplinas: cuántos cursa cada rama y quién no tiene ninguna. */}
+      <DisciplinasPanel
+        key={`d-${version}`}
+        cohortId={cohortId}
+        canAssign={canAssignDisciplines}
+        onChanged={() => void refetch()}
+      />
+
       {/* 034 (FR-005/FR-005a) — El faltante de inscripciones a módulos y su regularización. */}
       <ModuleEnrollmentBanner
         key={version}
@@ -542,7 +567,71 @@ export function ProgramClient({
         aria-label="Módulos del programa, en orden"
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
       >
-        {data.modules.map((m, i) => (
+        {etapas.map((grupo, i) => {
+          const m = grupo[0]!;
+          // 2026-12-15 — Una etapa con varias ramas es UN bloque «Módulo N» con sus disciplinas.
+          if (grupo.length > 1) {
+            return (
+              <article key={m.position ?? m.cohortId} className="rounded-lg border bg-card p-4 sm:col-span-2 xl:col-span-3">
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    Módulo {m.ordinal ?? "·"} · {grupo.length} disciplinas
+                  </h3>
+                  {canEditAcademic ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Subir el módulo ${m.ordinal ?? ""}`}
+                        title="Subir"
+                        disabled={i === 0 || reordenando}
+                        onClick={() => void mover(i, -1)}
+                      >
+                        <ArrowUp className="h-4 w-4" aria-hidden />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Bajar el módulo ${m.ordinal ?? ""}`}
+                        title="Bajar"
+                        disabled={i === etapas.length - 1 || reordenando}
+                        onClick={() => void mover(i, 1)}
+                      >
+                        <ArrowDown className="h-4 w-4" aria-hidden />
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+                <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {grupo.map((r) => (
+                    <li key={r.cohortId} className="rounded-md border p-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <a href={`/cohorts/${r.cohortId}`} className="text-sm font-medium text-foreground hover:underline">
+                          {r.name}
+                        </a>
+                        {r.clases.sinCronograma ? (
+                          <Badge variant="warning">Sin cronograma</Badge>
+                        ) : (
+                          <Badge variant="secondary">
+                            {r.clases.dictadas}/{r.clases.total} clases
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+                        {r.teacher?.name ?? "Sin profesor asignado"}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+                        {fecha(r.startDate)} — {fecha(r.endDate)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+            );
+          }
+          return (
           <article key={m.cohortId} className="rounded-lg border bg-card p-4">
             <div className="flex items-start justify-between gap-2">
               <h3 className="text-sm font-semibold text-foreground">
@@ -575,7 +664,7 @@ export function ProgramClient({
                       size="icon"
                       aria-label={`Bajar ${m.label}`}
                       title="Bajar"
-                      disabled={i === data.modules.length - 1 || reordenando}
+                      disabled={i === etapas.length - 1 || reordenando}
                       onClick={() => void mover(i, 1)}
                     >
                       <ArrowDown className="h-4 w-4" aria-hidden />
@@ -609,7 +698,8 @@ export function ProgramClient({
               </p>
             ) : null}
           </article>
-        ))}
+          );
+        })}
       </section>
 
       {/*

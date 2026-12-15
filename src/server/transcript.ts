@@ -1,4 +1,5 @@
 import { asc, eq, inArray } from "drizzle-orm";
+import { etapasSinCursarPorMadre } from "@/server/disciplinas";
 import { cursoNoEsTaller } from "@/server/workshop-scope";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -179,6 +180,17 @@ export async function escolaridadDeContacto(
 
   // Solo las clases ya dictadas cuentan: la zona de la academia y el ahora.
   const reloj = { timeZone: academia[0]?.timezone ?? "America/Montevideo", now: new Date() };
+  const sinCursarDe = await etapasSinCursarPorMadre(
+    organizationId,
+    inscripciones
+      // Solo las madres con módulos: una cursada simple no tiene etapas con ramas.
+      .filter(
+        ({ enrollment }) =>
+          !enrollment.parentEnrollmentId &&
+          inscripciones.some((h) => h.enrollment.parentEnrollmentId === enrollment.id)
+      )
+      .map(({ enrollment, cohort }) => ({ enrollmentId: enrollment.id, cohortId: cohort.id }))
+  );
   const cursadas: CursadaInput[] = inscripciones.map(({ enrollment, cohort, course, waiverAuthor }) => {
     const propias = asistencias.filter((a) => a.enrollmentId === enrollment.id);
     const asistenciaPct =
@@ -212,6 +224,7 @@ export async function escolaridadDeContacto(
       ),
       dispensa: dispensaDeInscripcion({ ...enrollment, attendanceWaiverByName: waiverAuthor }),
       posicion: cohort.position ?? null,
+      etapasSinCursar: sinCursarDe.get(enrollment.id) ?? 0,
       resultadoConfirmado: confirmados.get(enrollment.id) ?? null,
       // 2026-10-29 — Terminó sin la asistencia completa: sin resultado.
       grupoSinResultado: grupoSinResultado(

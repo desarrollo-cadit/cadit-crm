@@ -277,6 +277,11 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
     que: "registrar, corregir y borrar los costos de un grupo, con la factura emitida por cada proveedor. Hace falta además poder verlos. Por defecto la tienen Dirección y Administración: se le puede dar a otro rol desde Roles",
     donde: "/academico",
   },
+  // 2026-12-15 — Disciplinas de una especialización con ramas.
+  "disciplinas.asignar": {
+    que: "asignar a cada alumno de una especialización a una de las disciplinas (ramas paralelas) de una etapa, o sacarlo de ella. Por defecto la tienen Dirección y Coordinación: se le puede dar a otro rol desde Roles",
+    donde: "/academico",
+  },
 };
 
 /**
@@ -303,7 +308,7 @@ export const GRUPOS_CAPACIDADES: readonly {
     // 2026-11-04 — Y las pantallas que se separaron de `academico.ver`:
     // `licencias.ver`, `cursosoffline.ver` y `talleres.ver`.
     incluye: (c) =>
-      /^(academico|asistencia|evaluacion|correcciones|certificados|grabaciones|cohortes|licencias|cursosoffline|talleres)\./.test(
+      /^(academico|asistencia|evaluacion|correcciones|certificados|grabaciones|cohortes|licencias|cursosoffline|talleres|disciplinas)\./.test(
         c
       ),
   },

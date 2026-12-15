@@ -100,12 +100,70 @@ export function ordenarModulosDelPrograma<T extends ModuloOrdenable>(
 export function modulosConOrdinal<T extends ModuloOrdenable>(
   modulos: readonly T[]
 ): (T & { ordinal: number | null })[] {
-  return ordenarModulosDelPrograma(modulos).map((m, i) => ({
-    ...m,
-    // Sin `position` no hay orden que declarar: inventar un número sería
-    // afirmar algo que nadie cargó.
-    ordinal: m.position === null ? null : i + 1,
-  }));
+  // 2026-12-15 — El ordinal es el número de ETAPA, no el lugar en la lista: las
+  // ramas de una bifurcación comparten `position` y son todas "Módulo 2".
+  return etapasDelPrograma(modulos).flatMap((e) =>
+    e.modulos.map((m) => ({
+      ...m,
+      // Sin `position` no hay orden que declarar: inventar un número sería
+      // afirmar algo que nadie cargó.
+      ordinal: e.ordinal,
+    }))
+  );
+}
+
+/**
+ * 2026-12-15 — Una ETAPA del programa: el conjunto de módulos que ocupan el mismo
+ * lugar. Una etapa con UN módulo es un módulo común; con varios es una
+ * BIFURCACIÓN (disciplinas paralelas: cada alumno cursa una sola rama).
+ *
+ * El modelo no tiene columna nueva: son módulos hermanos con la misma `position`.
+ * Un módulo sin `position` es una etapa propia, sin número y que nunca bifurca
+ * (un dato a medias no se agrupa con otro).
+ */
+export type EtapaDelPrograma<T> = {
+  /** Número de etapa (1, 2, 3…); `null` si no tiene `position`. */
+  ordinal: number | null;
+  position: number | null;
+  modulos: T[];
+  bifurca: boolean;
+};
+
+export function etapasDelPrograma<T extends ModuloOrdenable>(
+  modulos: readonly T[]
+): EtapaDelPrograma<T>[] {
+  const etapas: EtapaDelPrograma<T>[] = [];
+  let numero = 0;
+  for (const m of ordenarModulosDelPrograma(modulos)) {
+    const ultima = etapas[etapas.length - 1];
+    if (m.position !== null && ultima && ultima.position === m.position) {
+      ultima.modulos.push(m);
+      ultima.bifurca = true;
+      continue;
+    }
+    etapas.push({
+      ordinal: m.position === null ? null : ++numero,
+      position: m.position,
+      modulos: [m],
+      bifurca: false,
+    });
+  }
+  return etapas;
+}
+
+/** Las etapas con más de un módulo, con lo que hace falta para decidir sobre ellas. */
+export type BifurcacionDelPrograma = { etapa: number; position: number; cohortIds: string[] };
+
+export function bifurcacionesDelPrograma(
+  modulos: readonly ModuloOrdenable[]
+): BifurcacionDelPrograma[] {
+  return etapasDelPrograma(modulos)
+    .filter((e) => e.bifurca)
+    .map((e) => ({
+      etapa: e.ordinal!,
+      position: e.position!,
+      cohortIds: e.modulos.map((m) => m.id),
+    }));
 }
 
 /* ============================================================
@@ -142,7 +200,14 @@ export type PlanDeReorden =
  */
 export function planDeReorden(
   actuales: readonly string[],
-  pedido: readonly string[]
+  pedido: readonly string[],
+  /**
+   * 2026-12-15 — La `position` ACTUAL de cada módulo. Si viene, el reorden NO
+   * aplana las bifurcaciones: los módulos que hoy comparten lugar tienen que
+   * quedar juntos en el pedido y siguen compartiendo lugar (una etapa = un
+   * número). Sin ella, cada módulo es una etapa (el comportamiento de siempre).
+   */
+  posiciones?: ReadonlyMap<string, number | null>
 ): PlanDeReorden {
   const actualesSet = new Set(actuales);
   const pedidoSet = new Set(pedido);
@@ -155,9 +220,35 @@ export function planDeReorden(
   if (pedido.length !== actuales.length) {
     return { ok: false, message: "El orden pedido no incluye todos los módulos de la especialización" };
   }
+  if (!posiciones) {
+    return {
+      ok: true,
+      positions: pedido.map((id, i) => ({ id, position: (i + 1) * PASO })),
+    };
+  }
+
+  // Etapas del pedido: corridas contiguas de módulos con la misma `position`.
+  const etapas: string[][] = [];
+  const vistas = new Set<number>();
+  let anterior: number | null = null;
+  for (const id of pedido) {
+    const pos = posiciones.get(id) ?? null;
+    if (pos !== null && pos === anterior) {
+      etapas[etapas.length - 1]!.push(id);
+      continue;
+    }
+    if (pos !== null) {
+      if (vistas.has(pos)) {
+        return { ok: false, message: "El orden pedido separa los módulos de una misma etapa (bifurcación)" };
+      }
+      vistas.add(pos);
+    }
+    etapas.push([id]);
+    anterior = pos;
+  }
   return {
     ok: true,
-    positions: pedido.map((id, i) => ({ id, position: (i + 1) * PASO })),
+    positions: etapas.flatMap((ids, i) => ids.map((id) => ({ id, position: (i + 1) * PASO }))),
   };
 }
 

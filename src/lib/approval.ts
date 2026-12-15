@@ -104,7 +104,15 @@ export function approvalState(
  * obligó a inventar `sin_datos`, y que CLAUDE.md deja anotada como ya
  * conocida. Acá se paga con tres líneas y un test.
  */
-export function programApprovalState(childStates: ModuleState[]): {
+export function programApprovalState(
+  childStates: ModuleState[],
+  /**
+   * 2026-12-15 — Etapas con ramas (disciplinas) en las que la persona todavía no
+   * cursa ninguna: la etapa NO está aprobada por omisión, deja el programa
+   * `pendiente`. Sin etapas con ramas es 0 y nada cambia.
+   */
+  etapasSinCursar = 0
+): {
   state: ApprovalState;
   reasons: string[];
 } {
@@ -149,6 +157,14 @@ export function programApprovalState(childStates: ModuleState[]): {
       pendientes === 1
         ? "Falta aprobar un módulo"
         : `Faltan aprobar ${pendientes} módulos`
+    );
+  }
+
+  if (etapasSinCursar > 0) {
+    reasons.push(
+      etapasSinCursar === 1
+        ? "Falta elegir la disciplina de una etapa"
+        : `Faltan elegir la disciplina de ${etapasSinCursar} etapas`
     );
   }
 

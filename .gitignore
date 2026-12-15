@@ -89,3 +89,4 @@ backups
 # Dev-only VAPID keypair auto-generated for local push testing
 .dev-vapid.json
 .tmp-push-test.mjs
+.tmp-dividir-modulo.mjs

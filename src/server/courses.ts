@@ -1159,7 +1159,7 @@ export async function reordenarModulos(
   }
 
   const actuales = await db
-    .select({ id: schema.cohort.id })
+    .select({ id: schema.cohort.id, position: schema.cohort.position })
     .from(schema.cohort)
     .where(
       scoped(
@@ -1171,7 +1171,8 @@ export async function reordenarModulos(
 
   const plan = planDeReorden(
     actuales.map((m) => m.id),
-    order
+    order,
+    new Map(actuales.map((m) => [m.id, m.position]))
   );
   if (!plan.ok) {
     return { ok: false, status: 422, code: "invalid_body", message: plan.message };

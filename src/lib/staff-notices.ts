@@ -35,6 +35,8 @@ export const STAFF_NOTICE_KINDS = [
   "sin_confirmar_inicio",
   // Recordatorio de seguimiento de un contacto, al autor, el día que vence (`src/lib/recordatorios-aviso.ts`).
   "recordatorio_contacto",
+  // Personas sin disciplina en una etapa con ramas, a T-7 (`src/lib/avisos-disciplinas.ts`).
+  "disciplinas_sin_asignar",
 ] as const;
 export type StaffNoticeKind = (typeof STAFF_NOTICE_KINDS)[number];
 
@@ -77,7 +79,13 @@ export type SujetoDeAviso =
    * El recordatorio de un contacto el día que vence. `recordatorio` es
    * `<id del recordatorio>:<YYYY-MM-DD>`: uno por recordatorio y día.
    */
-  | { kind: "recordatorio_contacto"; contactId: string; recordatorio: string };
+  | { kind: "recordatorio_contacto"; contactId: string; recordatorio: string }
+  /**
+   * Una etapa con ramas de una especialización con gente sin disciplina.
+   * `cohortId` es la ESPECIALIZACIÓN; `etapa` es `<position>:<YYYY-MM-DD del inicio
+   * más temprano de las ramas>`: reprogramar abre un aviso nuevo.
+   */
+  | { kind: "disciplinas_sin_asignar"; cohortId: string; etapa: string };
 
 /**
  * La llave única por organización (`staff_notice.dedup_key`). Para los avisos
@@ -100,6 +108,8 @@ export function claveDeAviso(s: SujetoDeAviso): string {
     case "sin_confirmar_t2":
     case "sin_confirmar_inicio":
       return `${s.kind}:${s.cohortId}:${s.inicio}`;
+    case "disciplinas_sin_asignar":
+      return `${s.kind}:${s.cohortId}:${s.etapa}`;
     default:
       return `${s.kind}:${s.cohortId}`;
   }
@@ -177,6 +187,12 @@ export function sujetoDeRegistro(
       const inicio = r.dedupKey.startsWith(prefijo) ? r.dedupKey.slice(prefijo.length) : "";
       return /^\d{4}-\d{2}-\d{2}$/.test(inicio) ? { kind: r.kind, cohortId: r.cohortId, inicio } : null;
     }
+    case "disciplinas_sin_asignar": {
+      if (!r.cohortId || !r.dedupKey) return null;
+      const prefijo = `${r.kind}:${r.cohortId}:`;
+      const etapa = r.dedupKey.startsWith(prefijo) ? r.dedupKey.slice(prefijo.length) : "";
+      return /^\d+:\d{4}-\d{2}-\d{2}$/.test(etapa) ? { kind: r.kind, cohortId: r.cohortId, etapa } : null;
+    }
     default:
       return r.cohortId ? { kind: r.kind, cohortId: r.cohortId } : null;
   }
@@ -205,6 +221,7 @@ export const STAFF_NOTICE_LABELS: Record<StaffNoticeKind, string> = {
   sin_confirmar_t2: "Sin confirmar, 2 días antes",
   sin_confirmar_inicio: "Sin confirmar, día de inicio",
   recordatorio_contacto: "Recordatorio de seguimiento",
+  disciplinas_sin_asignar: "Disciplinas sin asignar",
 };
 
 export const STAFF_NOTICE_STATUS_LABELS: Record<StaffNoticeStatus, string> = {

@@ -77,6 +77,13 @@ export type HechosDeInscripcionAModulos = {
   inscripcionesEnModulos: readonly { contactId: string; cohortId: string }[];
   /** FR-004 — "esta persona no cursa este módulo", decidido por alguien. */
   exclusiones: readonly { parentEnrollmentId: string; cohortId: string }[];
+  /**
+   * 2026-12-15 — Las BIFURCACIONES del programa (módulos hermanos con la misma
+   * `position`), calculadas sobre TODOS los módulos de la especialización aunque
+   * `modulos` venga filtrado (al crear una rama solo viaja esa). Una rama no se
+   * inscribe sola a nadie: cada alumno cursa UNA y la asigna una persona.
+   */
+  bifurcaciones?: readonly { etapa: number; position: number; cohortIds: readonly string[] }[];
 };
 
 export type InscripcionACrear = {
@@ -101,6 +108,17 @@ export type PlanDeInscripcionAModulos = {
   aCrear: InscripcionACrear[];
   existentes: { parentEnrollmentId: string; cohortId: string; enrollmentId: string }[];
   excluidas: InscripcionExcluida[];
+  /**
+   * 2026-12-15 — Por bifurcación, los alumnos activos que todavía no cursan
+   * ninguna de sus ramas («sin disciplina»). Dato puro para el aviso y la
+   * pantalla de asignación; no crea nada.
+   */
+  sinRama: {
+    etapa: number;
+    position: number;
+    cohortIds: string[];
+    alumnos: { parentEnrollmentId: string; contactId: string; contactName: string }[];
+  }[];
 };
 
 const DETALLE: Record<MotivoDeExclusion, string> = {
@@ -113,7 +131,9 @@ const DETALLE: Record<MotivoDeExclusion, string> = {
 export function planDeInscripcionAModulos(
   hechos: HechosDeInscripcionAModulos
 ): PlanDeInscripcionAModulos {
-  const plan: PlanDeInscripcionAModulos = { aCrear: [], existentes: [], excluidas: [] };
+  const plan: PlanDeInscripcionAModulos = { aCrear: [], existentes: [], excluidas: [], sinRama: [] };
+
+  const ramas = new Set((hechos.bifurcaciones ?? []).flatMap((b) => b.cohortIds));
 
   const excluido = new Set(hechos.exclusiones.map((e) => `${e.parentEnrollmentId}|${e.cohortId}`));
   // Lo que la base ya tiene, más lo que este mismo plan va creando: dos madres
@@ -171,6 +191,10 @@ export function planDeInscripcionAModulos(
         continue;
       }
 
+      // Una rama de una bifurcación no se inscribe sola: queda «sin disciplina»
+      // hasta que alguien la asigne. Lo ya inscripto (arriba) no se toca.
+      if (ramas.has(m.cohortId)) continue;
+
       const otraCamada = suyas.find((x) => !usadas.has(x.id) && x.courseId === m.courseId);
       if (otraCamada) {
         usadas.add(otraCamada.id);
@@ -196,6 +220,31 @@ export function planDeInscripcionAModulos(
         cohortId: m.cohortId,
       });
     }
+  }
+
+  for (const b of hechos.bifurcaciones ?? []) {
+    const alumnos = hechos.madres
+      .filter(
+        (madre) =>
+          !madre.enBaja &&
+          !hechos.hijas.some(
+            (h) =>
+              h.parentEnrollmentId === madre.enrollmentId &&
+              h.cohortId !== null &&
+              b.cohortIds.includes(h.cohortId)
+          )
+      )
+      .map((madre) => ({
+        parentEnrollmentId: madre.enrollmentId,
+        contactId: madre.contactId,
+        contactName: madre.contactName,
+      }));
+    plan.sinRama.push({
+      etapa: b.etapa,
+      position: b.position,
+      cohortIds: [...b.cohortIds],
+      alumnos,
+    });
   }
 
   return plan;

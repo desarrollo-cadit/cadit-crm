@@ -91,6 +91,8 @@ type Module = {
   startDate: string | null;
   endDate: string | null;
   position: number | null;
+  /** Número de etapa del programa: las disciplinas de una etapa comparten número. */
+  ordinal: number | null;
   sinCronograma: boolean;
   otraCamada: boolean;
   camadaName: string | null;
@@ -634,7 +636,7 @@ function ModulosTab({ modules }: { modules: Module[] }) {
 
   return (
     <ol className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-      {modules.map((m, i) => (
+      {modules.map((m) => (
         <li key={m.enrollmentId}>
           <Link
             href={`/portal/cursadas/${m.enrollmentId}`}
@@ -642,12 +644,12 @@ function ModulosTab({ modules }: { modules: Module[] }) {
           >
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-semibold tabular-nums text-text-2">
               {/*
-                El LUGAR en la lista, nunca la `position` guardada: es una clave
-                de orden, y una especialización cargada 10/20/30 diría "30".
-                La lista ya viene ordenada y los sin orden van al final, así
-                que `i + 1` es el mismo ordinal que `modulosConOrdinal`.
+                El NÚMERO DE ETAPA del programa (`modulosConOrdinal`), nunca la
+                `position` guardada (una especialización cargada 10/20/30 diría
+                "30") ni el lugar en esta lista: quien no tiene todavía su
+                disciplina no tiene el módulo 2, y su módulo 3 no es el 2.
               */}
-              {m.position === null ? "·" : i + 1}
+              {m.ordinal ?? "·"}
             </span>
 
             <span className="min-w-0 flex-1">

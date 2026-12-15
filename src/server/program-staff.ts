@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
+import { etapasSinCursar } from "@/lib/disciplinas";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { sincronizarLicenciasDelGrupo } from "@/server/group-licenses";
@@ -547,6 +548,12 @@ async function grillaDeAlumnos(
    * cada pantalla armara el suyo, volverían a discrepar.
    */
   const ordinalDelPrograma = lugaresDelPrograma(modulosDelPrograma);
+  const modulosParaEtapas = modulosDelPrograma.map((m) => ({
+    id: m.cohortId,
+    position: m.position,
+    startDate: null,
+    courseId: m.courseId,
+  }));
 
   return madres.map((madre) => {
     const mias = hijas.filter((h) => h.parentEnrollmentId === madre.id);
@@ -599,7 +606,11 @@ async function grillaDeAlumnos(
       };
     });
 
-    const compuesto = programApprovalState(modules.map((m) => m.state));
+    // 2026-12-15 — Una etapa con ramas sin cursar deja al programa pendiente.
+    const compuesto = programApprovalState(
+      modules.map((m) => m.state),
+      etapasSinCursar(modulosParaEtapas, mias).length
+    );
     // SC-010 — las razones nombran el módulo que las causó, por su ordinal.
     const culpables = modules.filter((m) =>
       compuesto.state === "reprobado" ? m.state === "reprobado" : m.state !== "aprobado"

@@ -3,10 +3,11 @@ import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { fullName } from "@/lib/utils";
-import { etiquetaDeModulo, modulosConOrdinal } from "@/lib/program-order";
+import { bifurcacionesDelPrograma, etiquetaDeModulo, modulosConOrdinal } from "@/lib/program-order";
 import {
   decidirSalidaDeModulo,
   planDeInscripcionAModulos,
+  type HistoriaDeLaHija,
   resumenDelFaltante,
   type HechosDeInscripcionAModulos,
   type InscripcionExcluida,
@@ -57,7 +58,7 @@ type Contexto = {
   madrePorId: Map<string, { stageId: string; enrolledAt: Date | null; nationalId: string | null }>;
 };
 
-async function leerHechos(
+export async function leerHechos(
   db: Db,
   organizationId: string,
   especializacionId: string,
@@ -88,6 +89,9 @@ async function leerHechos(
     );
   // El rótulo sale del orden del PROGRAMA entero, aunque se filtre un módulo:
   // "Módulo 3" tiene que decir lo mismo que la grilla.
+  // 2026-12-15 — Las ramas de una bifurcación se detectan sobre el programa
+  // entero (no sobre el filtro): al crear UNA rama ya hay otra con su lugar.
+  const bifurcaciones = bifurcacionesDelPrograma(filasDeModulos);
   const modulos = modulosConOrdinal(filasDeModulos)
     .filter((m) => !filtro.moduloIds || filtro.moduloIds.includes(m.id))
     .map((m) => ({
@@ -120,7 +124,7 @@ async function leerHechos(
       )
     )
     .orderBy(asc(schema.contact.firstName));
-  if (filasDeMadres.length === 0) return { ...vacio, hechos: { ...vacio.hechos, modulos } };
+  if (filasDeMadres.length === 0) return { ...vacio, hechos: { ...vacio.hechos, modulos, bifurcaciones } };
 
   const madreIds = filasDeMadres.map((m) => m.id);
   const contactIds = [...new Set(filasDeMadres.map((m) => m.contactId))];
@@ -183,6 +187,7 @@ async function leerHechos(
         (i): i is { contactId: string; cohortId: string } => i.cohortId !== null
       ),
       exclusiones,
+      bifurcaciones,
     },
     madrePorId: new Map(
       filasDeMadres.map((m) => [
@@ -354,6 +359,27 @@ async function contarPor(
     .from(tabla)
     .where(scoped(tabla.organizationId, organizationId, eq(tabla.enrollmentId, enrollmentId)));
   return fila?.n ?? 0;
+}
+
+/**
+ * 2026-12-15 — Lo que cuelga de una inscripción hija, para decidir si se puede
+ * sacar (`decidirSalidaDeModulo`). La usan las disciplinas al MOVER a alguien de
+ * una rama a otra.
+ */
+export async function historiaDeLaHija(
+  organizationId: string,
+  enrollmentId: string
+): Promise<HistoriaDeLaHija> {
+  const db = getDb();
+  const [asistencias, resultados, entregas, certificados, cuotas, licencias] = await Promise.all([
+    contarPor(db, organizationId, schema.attendance, enrollmentId),
+    contarPor(db, organizationId, schema.assessmentResult, enrollmentId),
+    contarPor(db, organizationId, schema.submission, enrollmentId),
+    contarPor(db, organizationId, schema.certificate, enrollmentId),
+    contarPor(db, organizationId, schema.installment, enrollmentId),
+    contarPor(db, organizationId, schema.license, enrollmentId),
+  ]);
+  return { esHija: true, asistencias, resultados, entregas, certificados, cuotas, licencias };
 }
 
 /**

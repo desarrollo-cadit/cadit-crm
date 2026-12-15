@@ -4238,6 +4238,8 @@ export const staffNotice = pgTable(
         "sin_confirmar_inicio",
         // 0101 — Recordatorio de seguimiento de un contacto (al autor, el día que vence).
         "recordatorio_contacto",
+        // 0111 — Personas sin disciplina en una etapa con ramas (cuelga de la especialización).
+        "disciplinas_sin_asignar",
       ],
     }).notNull(),
     status: text("status", {
@@ -4267,11 +4269,11 @@ export const staffNotice = pgTable(
     index("staff_notice_org_status_idx").on(t.organizationId, t.status),
     check(
       "staff_notice_kind_valid",
-      sql`${t.kind} IN ('cohorte_confirmada','facturacion_t7','facturacion_t2','inscripcion_nueva','pago_registrado','morosidad_semanal','interesado_nuevo','sin_confirmar_t7','sin_confirmar_t2','sin_confirmar_inicio','recordatorio_contacto')`
+      sql`${t.kind} IN ('cohorte_confirmada','facturacion_t7','facturacion_t2','inscripcion_nueva','pago_registrado','morosidad_semanal','interesado_nuevo','sin_confirmar_t7','sin_confirmar_t2','sin_confirmar_inicio','recordatorio_contacto','disciplinas_sin_asignar')`
     ),
     check(
       "staff_notice_subject_valid",
-      sql`(${t.kind} IN ('cohorte_confirmada','facturacion_t7','facturacion_t2','sin_confirmar_t7','sin_confirmar_t2','sin_confirmar_inicio') AND ${t.cohortId} IS NOT NULL)
+      sql`(${t.kind} IN ('cohorte_confirmada','facturacion_t7','facturacion_t2','sin_confirmar_t7','sin_confirmar_t2','sin_confirmar_inicio','disciplinas_sin_asignar') AND ${t.cohortId} IS NOT NULL)
         OR (${t.kind} = 'inscripcion_nueva' AND ${t.enrollmentId} IS NOT NULL)
         OR (${t.kind} = 'pago_registrado' AND ${t.enrollmentId} IS NOT NULL AND ${t.paymentId} IS NOT NULL)
         OR (${t.kind} = 'morosidad_semanal' AND ${t.periodKey} IS NOT NULL)

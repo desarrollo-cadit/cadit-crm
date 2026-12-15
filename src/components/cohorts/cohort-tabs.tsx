@@ -38,6 +38,7 @@ export function CohortTabs({
   canEditAcademic,
   canEditAttendance,
   canEditGrading,
+  canAssignDisciplines = false,
   canEditEnrollments,
   canIssueCertificates,
   canConfirmResults = false,
@@ -97,6 +98,8 @@ export function CohortTabs({
   canEditAttendance: boolean;
   /** 014 — `evaluacion.editar`: crear, copiar y corregir evaluaciones. */
   canEditGrading: boolean;
+  /** 2026-12-15 — `disciplinas.asignar`: asignar cada alumno a una disciplina. */
+  canAssignDisciplines?: boolean;
   /** 028 — `inscripciones.editar`: mudar una cursada o armar una recursada. */
   canEditEnrollments: boolean;
   /** 024 — `certificados.emitir`: emitir y anular son la MISMA capacidad. */
@@ -200,6 +203,7 @@ export function CohortTabs({
             canEditAcademic={canEditAcademic}
             canEditEnrollments={canEditEnrollments}
             canEditGrading={canEditGrading}
+            canAssignDisciplines={canAssignDisciplines}
           />
         ) : tab === "clases" && esEspecializacion ? (
           <ProgramClassesClient cohortId={cohortId} canEdit={canEditAcademic} />

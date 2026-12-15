@@ -1,4 +1,5 @@
 import { eq, inArray, or } from "drizzle-orm";
+import { etapasSinCursarPorMadre } from "@/server/disciplinas";
 import { grupoEmiteCertificado } from "@/lib/taller-config";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -176,6 +177,14 @@ export async function estadosAfirmados(
     return f ? !grupoEmiteCertificado(f) : false;
   };
 
+  // 2026-12-15 — Etapas con ramas sin cursar, por madre: el programa queda pendiente.
+  const sinCursarDe = await etapasSinCursarPorMadre(
+    organizationId,
+    ids
+      .filter((id) => filas.some((f) => f.parentEnrollmentId === id))
+      .map((id) => ({ enrollmentId: id, cohortId: cohorteDe.get(id) ?? null }))
+  );
+
   const salida = new Map<string, EstadoAfirmado>();
   for (const id of ids) {
     const hijas = filas.filter((f) => f.parentEnrollmentId === id);
@@ -183,7 +192,8 @@ export async function estadosAfirmados(
       const alguna = hijas.some((h) => sinResultadoDe(h.id));
       salida.set(id, {
         state: programaConfirmado(
-          hijas.map((h) => (sinResultadoDe(h.id) ? null : (confirmados.get(h.id) ?? null)))
+          hijas.map((h) => (sinResultadoDe(h.id) ? null : (confirmados.get(h.id) ?? null))),
+          sinCursarDe.get(id) ?? 0
         ).state,
         sinResultado: alguna,
         noEmite: noEmite(id),

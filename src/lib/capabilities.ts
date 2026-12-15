@@ -215,6 +215,13 @@ export const CAPABILITIES = [
    */
   "costos.ver",
   "costos.editar",
+  /**
+   * 2026-12-15 — DISCIPLINAS (bifurcación de una especialización): asignar a cada
+   * alumno a UNA de las ramas paralelas de una etapa, o sacarlo de ella. Decide
+   * qué cursa cada persona, así que es de quien coordina la cursada: Dirección
+   * (que tiene todas) y Coordinación. El dueño la reparte desde /settings/roles.
+   */
+  "disciplinas.asignar",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -324,6 +331,9 @@ const sinAvisosDeCobro = (c: Capability) => c !== "cobranza.avisos";
 /** 2026-12-03 — Los costos de un grupo son de Administración y de Dirección (que tiene todas). */
 const sinCostos = (c: Capability) => c !== "costos.ver" && c !== "costos.editar";
 
+/** 2026-12-15 — Asignar disciplinas es de Dirección y Coordinación; Soporte no la recibe. */
+const sinDisciplinas = (c: Capability) => c !== "disciplinas.asignar";
+
 /**
  * 2026-10-26 (decisión del dueño) — Coordinación no asigna ni quita
  * licencias: es tarea de soporte. Las sigue viendo en el roster.
@@ -362,7 +372,8 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinEmisoras(c) &&
       sinObjetivos(c) &&
       sinAvisosDeCobro(c) &&
-      sinCostos(c)
+      sinCostos(c) &&
+      sinDisciplinas(c)
     ),
 };
 
@@ -432,7 +443,8 @@ export const SYSTEM_ROLES: readonly {
         sinEmisoras(c) &&
         sinObjetivos(c) &&
         sinAvisosDeCobro(c) &&
-        sinCostos(c)
+        sinCostos(c) &&
+        sinDisciplinas(c)
       ),
   },
   /**

@@ -1,4 +1,5 @@
 import { asc, eq, inArray } from "drizzle-orm";
+import { etapasSinCursar } from "@/lib/disciplinas";
 import { cursoNoEsTaller } from "@/server/workshop-scope";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
@@ -542,7 +543,16 @@ export async function getStudentRecord(
        * Un módulo en `sin_datos` deja la especialización en `pendiente`
        * (030): "nada que afirmar" nunca puede empujarla a `aprobado`.
        */
-      const compuesto = programApprovalState(modules.map((m) => m.approval));
+      // 2026-12-15 — Una etapa con ramas sin cursar deja al programa pendiente.
+      const compuesto = programApprovalState(
+        modules.map((m) => m.approval),
+        etapasSinCursar(
+          modulosDeProgramas
+            .filter((m) => m.parentCohortId === camadaDeLaMadre)
+            .map((m) => ({ id: m.id, position: m.position, startDate: m.startDate, courseId: m.courseId })),
+          hijas.map((h) => ({ cohortId: h.cohort?.id ?? null, courseId: h.cohort?.courseId ?? null }))
+        ).length
+      );
       // SC-010 — la razón nombra al módulo que la causó, por su ordinal.
       const culpables = ordenadas
         .filter(({ m }) =>

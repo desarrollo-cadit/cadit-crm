@@ -26,6 +26,7 @@
     "reset-password": "esbuild scripts/reset-password.ts --bundle --platform=node --format=esm --outfile=.tmp-reset-password.mjs --alias:@=./src --packages=external && node --env-file=.env .tmp-reset-password.mjs",
     "push:test": "esbuild scripts/push-test.ts --bundle --platform=node --format=esm --outfile=.tmp-push-test.mjs --alias:@=./src --packages=external && node --env-file=.env .tmp-push-test.mjs",
     "dar-acceso": "esbuild scripts/dar-acceso-portal.ts --bundle --platform=node --format=esm --outfile=.tmp-dar-acceso.mjs --alias:@=./src --packages=external && node --env-file=.env .tmp-dar-acceso.mjs",
+    "dividir-modulo": "esbuild scripts/dividir-modulo.ts --bundle --platform=node --format=esm --outfile=.tmp-dividir-modulo.mjs --alias:@=./src --packages=external && node --env-file=.env .tmp-dividir-modulo.mjs",
     "verify-grading": "esbuild scripts/verify-grading.ts --bundle --platform=node --format=esm --outfile=.tmp-verify-grading.mjs --alias:@=./src --packages=external && node --env-file=.env .tmp-verify-grading.mjs",
     "verify-billing": "esbuild scripts/verify-billing.ts --bundle --platform=node --format=esm --outfile=.tmp-verify-billing.mjs --alias:@=./src --packages=external && node --env-file=.env .tmp-verify-billing.mjs",
     "import:cadit": "esbuild scripts/import/cadit-2026.ts --bundle --platform=node --format=esm --outfile=.tmp-import-cadit.mjs --alias:@=./src --packages=external && node --env-file=.env .tmp-import-cadit.mjs",

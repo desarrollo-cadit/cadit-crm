@@ -1,4 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { razonDeEtapasSinCursar } from "@/lib/disciplinas";
+import { etapasSinCursarDeMadre, etapasSinCursarPorMadre, ordinalesDeProgramas } from "@/server/disciplinas";
 import { grupoTieneEvaluaciones } from "@/lib/taller-config";
 import { inscripcionesNoDictadas } from "@/server/cursadas-no-dictadas";
 import { cursoNoEsTaller } from "@/server/workshop-scope";
@@ -318,6 +320,12 @@ export type StudentModuleDto = StudentCourseDto & {
   /** El orden dentro del programa (FR-002). `null` = sin cargar todavía. */
   position: number | null;
   /**
+   * 2026-12-15 — El NÚMERO DE ETAPA del programa (las disciplinas de una etapa
+   * comparten número). Sale del programa entero, nunca de la lista de esta
+   * persona; `null` = el módulo no tiene `position` cargada.
+   */
+  ordinal: number | null;
+  /**
    * US3 — El módulo existe pero nadie generó su cronograma. **Se muestra
    * igual, declarándolo**: un módulo invisible es un módulo que nadie carga, y
    * de ahí vienen los 0 `class_session` de las 9 camadas de programa reales.
@@ -547,6 +555,21 @@ export async function studentOverview(
     hijasDe
   );
 
+  // 2026-12-15 — Etapas con ramas sin cursar, por madre (en lote).
+  const sinCursarDe = await etapasSinCursarPorMadre(
+    organizationId,
+    madres
+      .filter((m) => (hijasDe.get(m.enrollment.id)?.length ?? 0) > 0)
+      .map((m) => ({ enrollmentId: m.enrollment.id, cohortId: m.enrollment.cohortId }))
+  );
+
+  const ordinalesDe = await ordinalesDeProgramas(
+    organizationId,
+    madres.flatMap((m) =>
+      m.enrollment.cohortId && (hijasDe.get(m.enrollment.id)?.length ?? 0) > 0 ? [m.enrollment.cohortId] : []
+    )
+  );
+
   const courses = madres.map((madre) => {
     const curso = buildCourse(
       madre,
@@ -558,7 +581,16 @@ export async function studentOverview(
     );
     const hijas = hijasDe.get(madre.enrollment.id) ?? [];
     if (hijas.length === 0) return curso;
-    return componerEspecializacion(curso, madre, hijas, data, camadasDeCadaModulo, now);
+    return componerEspecializacion(
+      curso,
+      madre,
+      hijas,
+      data,
+      camadasDeCadaModulo,
+      now,
+      sinCursarDe.get(madre.enrollment.id) ?? 0,
+      ordinalesDe.get(madre.enrollment.cohortId ?? "")
+    );
   });
 
 
@@ -994,6 +1026,8 @@ function buildModule(
   return {
     ...base,
     position: hija.cohort?.position ?? null,
+    // Lo completa `componerEspecializacion` con el número de etapa del programa.
+    ordinal: null,
     sinCronograma: !data.sesiones.some((s) => s.cohortId === hija.cohort?.id),
     otraCamada,
     camadaName:
@@ -1015,7 +1049,11 @@ function buildModule(
  * la especialización entera es `sin_datos`, porque afirmar cualquier otra cosa
  * sería afirmar algo sobre una persona sin un solo dato cargado.
  */
-function estadoDeEspecializacion(modulos: StudentModuleDto[]): {
+function estadoDeEspecializacion(
+  modulos: StudentModuleDto[],
+  /** 2026-12-15 — Etapas con ramas (disciplinas) que todavía no cursa en ninguna. */
+  etapasSinCursar = 0
+): {
   state: ApprovalState | "sin_datos";
   reasons: string[];
 } {
@@ -1028,7 +1066,10 @@ function estadoDeEspecializacion(modulos: StudentModuleDto[]): {
     };
   }
 
-  const { state } = programApprovalState(modulos.map((m) => m.approval));
+  const { state } = programApprovalState(
+    modulos.map((m) => m.approval),
+    etapasSinCursar
+  );
 
   if (state === "reprobado") {
     return {
@@ -1047,7 +1088,10 @@ function estadoDeEspecializacion(modulos: StudentModuleDto[]): {
     const faltan = modulos.filter((m) => m.approval !== "aprobado");
     return {
       state,
-      reasons: [`Te falta aprobar ${faltan.map((m) => m.cohortName).join(", ")}`],
+      reasons: [
+        ...(faltan.length > 0 ? [`Te falta aprobar ${faltan.map((m) => m.cohortName).join(", ")}`] : []),
+        ...(razonDeEtapasSinCursar(etapasSinCursar) ? ["Falta que la academia te asigne tu disciplina"] : []),
+      ],
     };
   }
 
@@ -1061,13 +1105,22 @@ function componerEspecializacion(
   hijas: ScopedEnrollment[],
   data: CrossData,
   camadas: Map<string, string>,
-  now: Date
+  now: Date,
+  etapasSinCursar = 0,
+  /** `cohorte:<id>` / `curso:<id>` → número de etapa (`ordinalesDeProgramas`). */
+  ordinales: ReadonlyMap<string, number | null> = new Map()
 ): StudentCourseDto {
   const modules = [...hijas]
     .sort(ordenDeModulo)
-    .map((hija) => buildModule(hija, madre, data, camadas, now));
+    .map((hija) => ({
+      ...buildModule(hija, madre, data, camadas, now),
+      ordinal:
+        (hija.cohort ? ordinales.get(`cohorte:${hija.cohort.id}`) : undefined) ??
+        (hija.cohort ? ordinales.get(`curso:${hija.cohort.courseId}`) : undefined) ??
+        null,
+    }));
 
-  const { state, reasons } = estadoDeEspecializacion(modules);
+  const { state, reasons } = estadoDeEspecializacion(modules, etapasSinCursar);
 
   return {
     ...curso,
@@ -1351,7 +1404,21 @@ export async function studentCourseDetail(
   const propio = buildCourse(mia, data, now);
   const course =
     hijas.length > 0
-      ? componerEspecializacion(propio, mia, hijas, data, camadas, now)
+      ? componerEspecializacion(
+          propio,
+          mia,
+          hijas,
+          data,
+          camadas,
+          now,
+          await etapasSinCursarDeMadre(organizationId, {
+            enrollmentId: mia.enrollment.id,
+            cohortId: mia.enrollment.cohortId,
+          }),
+          (await ordinalesDeProgramas(organizationId, mia.enrollment.cohortId ? [mia.enrollment.cohortId] : [])).get(
+            mia.enrollment.cohortId ?? ""
+          )
+        )
       : propio;
 
   /**

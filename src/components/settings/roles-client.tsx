@@ -72,6 +72,7 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "cobranza.avisos": "Recibir el aviso de pagos próximos a vencer (Para resolver)",
   "costos.ver": "Ver los costos de un grupo (profesor, material…) y su resultado",
   "costos.editar": "Cargar, corregir y borrar los costos de un grupo",
+  "disciplinas.asignar": "Asignar a cada alumno su disciplina en una etapa con ramas",
 };
 
 /**
@@ -87,7 +88,7 @@ const GROUPS: { title: string; match: (c: string) => boolean }[] = [
     // 2026-10-26 — `licencias.gestionar` también, igual que en la guía.
     // 2026-11-04 — Y `cursosoffline.ver` / `talleres.ver`, igual que en la guía.
     match: (c) =>
-      /^(academico|asistencia|evaluacion|correcciones|certificados|grabaciones|cohortes|licencias|cursosoffline|talleres)\./.test(
+      /^(academico|asistencia|evaluacion|correcciones|certificados|grabaciones|cohortes|licencias|cursosoffline|talleres|disciplinas)\./.test(
         c
       ),
   },

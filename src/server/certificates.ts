@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { etapasSinCursarDeMadre } from "@/server/disciplinas";
 import { GRUPO_SIN_CERTIFICADO, grupoEmiteCertificado } from "@/lib/taller-config";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -270,7 +271,12 @@ async function emitirCertificado(
         programa.modules.map((m) => m.enrollmentId)
       );
       const compuesto = programaConfirmado(
-        programa.modules.map((m) => confirmados.get(m.enrollmentId) ?? null)
+        programa.modules.map((m) => confirmados.get(m.enrollmentId) ?? null),
+        // 2026-12-15 — Sin disciplina elegida en una etapa con ramas no hay general.
+        await etapasSinCursarDeMadre(organizationId, {
+          enrollmentId,
+          cohortId: programa.cohortId,
+        })
       );
       if (compuesto.state !== "aprobado") {
         // SC-010 — las razones nombran el módulo que las causó.

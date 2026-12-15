@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { etapasSinCursar } from "@/lib/disciplinas";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
@@ -1171,7 +1172,12 @@ export async function programGrading(
     };
   });
 
-  const compuesto = programApprovalState(modules.map((m) => m.state));
+  // 2026-12-15 — Una etapa con ramas sin cursar deja el programa pendiente.
+  const sinCursar = etapasSinCursar(modulosDelPrograma, hijas).length;
+  const compuesto = programApprovalState(
+    modules.map((m) => m.state),
+    sinCursar
+  );
   /**
    * SC-010 — las razones nombran el módulo que las causó, con la MISMA
    * etiqueta que ya lleva el módulo: el ordinal del programa, nunca el número

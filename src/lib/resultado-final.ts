@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { programApprovalState, type ApprovalState, type ModuleState } from "@/lib/approval";
+import { razonDeEtapasSinCursar } from "@/lib/disciplinas";
 import type { EstadoDeGrupo } from "@/lib/resultado-de-cursada";
 import { estadoDeClase, type RelojDeAsistencia } from "@/lib/attendance-percentage";
 import { computeCohortStatus } from "@/lib/cohort-status";
@@ -178,19 +179,25 @@ export function modulosAfirmados(confirmados: readonly (ResultadoFinal | null)[]
  * La especialización desde sus módulos CONFIRMADOS: la MISMA regla de
  * programa (`programApprovalState`), con "sin confirmar" como `pendiente`.
  */
-export function programaConfirmado(confirmados: readonly (ResultadoFinal | null)[]): {
+export function programaConfirmado(
+  confirmados: readonly (ResultadoFinal | null)[],
+  /** 2026-12-15 — Etapas con ramas sin cursar (`etapasSinCursar`): el programa queda pendiente. */
+  etapasSinCursar = 0
+): {
   state: ApprovalState;
   reasons: string[];
 } {
-  const r = programApprovalState(modulosAfirmados(confirmados));
+  const r = programApprovalState(modulosAfirmados(confirmados), etapasSinCursar);
   const sinConfirmar = confirmados.filter((c) => c === null).length;
   if (r.state !== "pendiente" || sinConfirmar === 0) return r;
+  const sinDisciplina = razonDeEtapasSinCursar(etapasSinCursar);
   return {
     state: "pendiente",
     reasons: [
       sinConfirmar === 1
         ? "Falta confirmar el resultado de un módulo"
         : `Falta confirmar el resultado de ${sinConfirmar} módulos`,
+      ...(sinDisciplina ? [sinDisciplina] : []),
     ],
   };
 }

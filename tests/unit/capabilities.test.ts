@@ -435,6 +435,24 @@ describe("2026-12-03 — costos.ver / costos.editar", () => {
   });
 });
 
+/**
+ * 2026-12-15 — `disciplinas.asignar` (bifurcación de una especialización): Dirección y
+ * Coordinación; Soporte, Administración y Ventas no.
+ */
+describe("2026-12-15 — disciplinas.asignar", () => {
+  const byKey = (k: string) => SYSTEM_ROLES.find((r) => r.key === k)!;
+  it("Dirección y Coordinación la tienen; los demás no", () => {
+    expect(byKey("direccion").capabilities).toContain("disciplinas.asignar");
+    expect(byKey("coordinacion").capabilities).toContain("disciplinas.asignar");
+    for (const key of ["soporte", "administracion", "ventas"]) {
+      expect(byKey(key).capabilities, key).not.toContain("disciplinas.asignar");
+    }
+  });
+  it("no se le abre a Soporte por la vía de respaldo del código", () => {
+    expect(capabilitiesFor("soporte")).not.toContain("disciplinas.asignar");
+  });
+});
+
 /** 046 US8 (FR-026) — `reportes.ver`: Dirección y Coordinación, nadie más. */
 describe("046 — reportes.ver", () => {
   const byKey = (k: string) => SYSTEM_ROLES.find((r) => r.key === k)!;

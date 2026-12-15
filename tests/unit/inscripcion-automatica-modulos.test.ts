@@ -226,7 +226,7 @@ describe("planDeInscripcionAModulos", () => {
 describe("resumenDelFaltante", () => {
   it("sin faltante devuelve ceros", () => {
     expect(
-      resumenDelFaltante({ aCrear: [], existentes: [], excluidas: [] })
+      resumenDelFaltante({ aCrear: [], existentes: [], excluidas: [], sinRama: [] })
     ).toEqual({ inscripciones: 0, alumnos: 0, modulos: 0 });
   });
 });

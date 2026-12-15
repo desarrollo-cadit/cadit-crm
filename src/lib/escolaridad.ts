@@ -57,6 +57,11 @@ export type CursadaInput = {
    * (`grupoSinResultado`): no hay resultado, se dice "Sin datos".
    */
   grupoSinResultado: boolean;
+  /**
+   * 2026-12-15 — Solo en una madre: etapas con ramas (disciplinas) que todavía
+   * no cursa en ninguna. Deja la especialización pendiente. Omitido = ninguna.
+   */
+  etapasSinCursar?: number;
 };
 
 export type EscolaridadInput = {
@@ -153,7 +158,8 @@ export function armarEscolaridad(input: EscolaridadInput): Escolaridad {
       // clases propias, y preguntarle a la regla daría un default sobre nada.
       // 0086 — Sobre los resultados CONFIRMADOS de los módulos.
       const { state } = programaConfirmado(
-        modulos.map((m) => (m.grupoSinResultado ? null : m.resultadoConfirmado))
+        modulos.map((m) => (m.grupoSinResultado ? null : m.resultadoConfirmado)),
+        c.etapasSinCursar ?? 0
       );
       const propia = fila(c, input.emitidaEl);
       return {

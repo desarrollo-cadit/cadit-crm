@@ -53,6 +53,8 @@ export type CursadaComercial = {
    */
   edicionDeMarketing?: boolean;
   aprobacion: ModuleState;
+  /** 2026-12-15 — En una madre: etapas con ramas (disciplinas) sin cursar; pendiente, nunca aprobó. */
+  etapasSinCursar?: number;
   certificadoVigente: boolean;
   /** 046 US8 — el vendedor y la empresa de la inscripción (de la madre, en un módulo). */
   sellerId?: string | null;
@@ -256,7 +258,10 @@ export function historialesComerciales(
 
     const hijas = (hijasDe.get(c.enrollmentId) ?? []).filter((h) => !h.nuncaDictada);
     const aprobacion: ModuleState =
-      hijas.length > 0 ? programApprovalState(hijas.map((h) => h.aprobacion)).state : c.aprobacion;
+      hijas.length > 0 ? programApprovalState(
+            hijas.map((h) => h.aprobacion),
+            c.etapasSinCursar ?? 0
+          ).state : c.aprobacion;
     const decision = estadoDeCursada(c, aprobacion, now);
     if (!decision) continue;
 
