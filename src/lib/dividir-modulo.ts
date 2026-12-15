@@ -20,10 +20,13 @@ import { z } from "zod";
  *  - Las inscripciones de esos alumnos se RE-APUNTAN a la cohorte nueva (mismo
  *    id, misma madre): todo lo que cuelga de la inscripción viaja con ella.
  *
- * Lo que NO se copia (decisión documentada): grabaciones de las clases y
- * adjudicaciones de Zoom (son de la clase original; no se duplican enlaces
- * ajenos), material y avisos del grupo, costos, enlace de WhatsApp, Id de
- * Autodesk, profesor suplente por clase (cada rama tiene el suyo).
+ * Las grabaciones de las clases viajan como enlace MANUAL (la clase era común y
+ * la sincronización con Zoom nunca pisa un enlace manual); la adjudicación de
+ * Zoom en sí no se duplica.
+ *
+ * Lo que NO se copia (decisión documentada): adjudicaciones de Zoom, material
+ * y avisos del grupo, costos, enlace de WhatsApp, Id de Autodesk, profesor
+ * suplente por clase (cada rama tiene el suyo).
  *
  * Se REHÚSA —con un mensaje claro— lo que dejaría datos huérfanos o ambiguos:
  * evaluaciones con notas/entregas/correcciones de alumnos que se mudan,
@@ -293,7 +296,7 @@ export function planDeDivision(modulo: ModuloADividir, pedido: PedidoDeDivision)
   }
   const sinCopiar = modulo.classes.filter((c) => c.hasRecording).length;
   if (sinCopiar > 0) {
-    avisos.push(`${sinCopiar} clase(s) tienen grabación: queda en la cohorte original; las copias nacen sin grabación.`);
+    avisos.push(`${sinCopiar} clase(s) tienen grabación: se copia a cada rama como enlace manual (la sincronización con Zoom no lo pisa).`);
   }
   if (modulo.classes.some((c) => c.teacherId !== null)) {
     avisos.push("Hay clases con profesor suplente: las copias nacen sin profesor propio (cada rama tiene el suyo).");

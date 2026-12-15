@@ -229,10 +229,20 @@ describe("dividirModuloEnDisciplinas — ejecución", () => {
     expect(nuevas[1]).toMatchObject({ name: "Infraestructura", teacherId: null, whatsappGroupLink: null, autodeskId: null });
     expect(nuevas[0]!.id).not.toBe("mod");
 
-    // 3 clases × 2 ramas nuevas, sin grabación.
+    // 3 clases × 2 ramas nuevas. La grabación de la clase 1 viaja como enlace MANUAL (la
+    // sincronización con Zoom nunca lo pisa); las demás no tenían; sin profesor suplente.
     const copias = por("insert", "classSession").map((e) => e.valores as Record<string, unknown>);
     expect(copias).toHaveLength(6);
-    expect(copias.every((c) => c.recordingUrl === null && c.recordingSource === null && c.teacherId === null)).toBe(true);
+    expect(copias.every((c) => c.teacherId === null)).toBe(true);
+    for (const c of copias) {
+      if (c.number === 1) {
+        expect(c.recordingUrl).toBe("https://zoom.us/rec/x");
+        expect(c.recordingSource).toBe("manual");
+      } else {
+        expect(c.recordingUrl).toBeNull();
+        expect(c.recordingSource).toBeNull();
+      }
+    }
     expect(copias.map((c) => c.number)).toEqual([1, 2, 9, 1, 2, 9]);
 
     // Las inscripciones de las ramas nuevas se re-apuntan; la de la original no se toca.

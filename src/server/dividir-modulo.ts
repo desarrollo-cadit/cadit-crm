@@ -353,7 +353,9 @@ export async function dividirModuloEnDisciplinas(
       await db.insert(schema.recess).values({ ...rc, id: newId("recess"), cohortId, createdAt: ahora });
     }
 
-    // Las clases: copia exacta (número, fecha, horario, tema, estado), sin grabación ni profesor suplente.
+    // Las clases: copia exacta (número, fecha, horario, tema, estado), sin profesor suplente. La
+    // grabación viaja como enlace MANUAL: la clase era común, así que quien la veía sigue viéndola, y
+    // un enlace manual nunca lo pisa la sincronización con Zoom (la adjudicación de Zoom no se duplica).
     const claseNueva = new Map<string, string>();
     for (const c of clases) {
       const id = newId("classSession");
@@ -363,8 +365,8 @@ export async function dividirModuloEnDisciplinas(
         id,
         cohortId,
         teacherId: null,
-        recordingUrl: null,
-        recordingSource: null,
+        recordingUrl: c.recordingUrl,
+        recordingSource: c.recordingUrl ? "manual" : null,
         rescheduledFromId: null,
         createdAt: ahora,
         updatedAt: ahora,
