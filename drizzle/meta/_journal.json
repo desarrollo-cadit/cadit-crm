@@ -785,6 +785,13 @@
       "when": 1796391547117,
       "tag": "0111_aviso_disciplinas_sin_asignar",
       "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1796391547118,
+      "tag": "0112_cobro_en_otra_moneda",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,12 @@ import type { MedioDePago } from "@/lib/medios-de-pago";
 import { newId } from "@/lib/db/ids";
 import { minorFromDb, splitMinor } from "@/lib/money";
 import { scoped } from "@/lib/db/tenant";
+import {
+  FUENTE_MANUAL,
+  acreditadoCoincide,
+  cotizacionImplicita,
+  validarCobroEnOtraMoneda,
+} from "@/lib/cobro-moneda";
 import { avisarAAdministracion } from "@/server/billing-notices-queue";
 import { MENSAJE_CUBIERTA, estaCubierta, vencimientoDeVentaSinPlan } from "@/lib/venta-empresa";
 
@@ -32,11 +38,27 @@ export type InstallmentDto = {
   notes: string | null;
 };
 
+/**
+ * 2026-12-18 — Lo que ENTRÓ cuando se pagó en otra moneda y la cotización
+ * congelada con que se convirtió (`amount`/`currency` del pago son lo
+ * acreditado). `null` en el pago = se pagó en la moneda de la venta.
+ */
+export type RecibidoDto = {
+  currency: Currency;
+  amount: number;
+  /** Unidades de `currency` por 1 unidad de la moneda acreditada. */
+  fxRate: number;
+  fxRateDate: string | null;
+  /** `bcu` | `bcp` | `bcp+bcu` | `manual`. */
+  fxSource: string;
+};
+
 export type PaymentDto = {
   id: string;
   installmentId: string | null;
   amount: number;
   currency: Currency;
+  received: RecibidoDto | null;
   paidAt: string;
   method: MedioDePago;
   receiptNumber: string | null;
@@ -321,6 +343,20 @@ export type RecordPaymentInput = {
   idempotencyKey?: string | null;
   recordedBy?: string | null;
   /**
+   * 2026-12-18 — La persona pagó en otra moneda. `amount` es lo que se ACREDITA
+   * en la moneda de la venta; esto es lo que entró y la cotización usada, que
+   * queda congelada en el pago. Con `saldar`, lo acreditado manda y la
+   * cotización guardada es la implícita (cifra redonda que cierra la deuda).
+   */
+  foreign?: {
+    receivedCurrency: Currency;
+    receivedAmount: number;
+    fxRate: number;
+    fxRateDate: string | null;
+    fxSource: string;
+    saldar?: boolean;
+  } | null;
+  /**
    * 041 — `false` en la carga en bloque ("ya cobrada"): es plata que ya entró
    * antes, y un correo por alumno no le dice nada nuevo a Administración.
    */
@@ -408,6 +444,34 @@ export async function recordPayment(
     currency = inst.currency;
   }
 
+  // 2026-12-18 — Cobro en otra moneda: se valida y se CONGELA la cotización.
+  let otraMoneda: {
+    receivedAmount: number;
+    receivedCurrency: Currency;
+    fxRate: string;
+    fxRateDate: string | null;
+    fxSource: string;
+  } | null = null;
+  if (input.foreign) {
+    const f = input.foreign;
+    const error = validarCobroEnOtraMoneda({ amount: input.amount, currency }, f, { saldar: f.saldar });
+    if (error) return { ok: false, status: 422, code: error.code, message: error.message };
+    let { fxRate, fxRateDate, fxSource } = f;
+    if (f.saldar && !acreditadoCoincide(input.amount, f.receivedAmount, f.fxRate)) {
+      // Saldó con una cifra redonda: la cotización real es la que resulta, no la oficial.
+      fxRate = cotizacionImplicita(f.receivedAmount, input.amount) ?? f.fxRate;
+      fxRateDate = null;
+      fxSource = FUENTE_MANUAL;
+    }
+    otraMoneda = {
+      receivedAmount: f.receivedAmount,
+      receivedCurrency: f.receivedCurrency,
+      fxRate: fxRate.toFixed(8),
+      fxRateDate,
+      fxSource,
+    };
+  }
+
   const inserted = await db
     .insert(schema.payment)
     .values({
@@ -417,6 +481,11 @@ export async function recordPayment(
       installmentId: input.installmentId ?? null,
       amount: input.amount,
       currency,
+      receivedAmount: otraMoneda?.receivedAmount ?? null,
+      receivedCurrency: otraMoneda?.receivedCurrency ?? null,
+      fxRate: otraMoneda?.fxRate ?? null,
+      fxRateDate: otraMoneda?.fxRateDate ?? null,
+      fxSource: otraMoneda?.fxSource ?? null,
       paidAt: input.paidAt,
       method: input.method,
       receiptNumber: input.receiptNumber ?? null,
@@ -850,6 +919,16 @@ function serializePayment(p: typeof schema.payment.$inferSelect): PaymentDto {
     installmentId: p.installmentId,
     amount: p.amount,
     currency: p.currency,
+    received:
+      p.receivedAmount !== null && p.receivedCurrency && p.fxRate !== null && p.fxSource
+        ? {
+            currency: p.receivedCurrency,
+            amount: p.receivedAmount,
+            fxRate: Number(p.fxRate),
+            fxRateDate: p.fxRateDate,
+            fxSource: p.fxSource,
+          }
+        : null,
     paidAt: p.paidAt.toISOString(),
     method: p.method,
     receiptNumber: p.receiptNumber,

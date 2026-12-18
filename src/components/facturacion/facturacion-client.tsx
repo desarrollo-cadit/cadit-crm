@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, Download, Printer, Receipt } from "lucide-re
 import { imprimirListado } from "@/lib/listado-imprimible";
 import { listadoDeFacturacion } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
+import { CobroContadoDialog, type CobroDeContado } from "@/components/cobros/cobro-contado-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,7 +101,7 @@ const OPCION_DE_EMPRESA: Record<FiltrosFacturacion["empresa"], string> = {
 };
 
 /** Alumno, curso, inicio, vendedor, monto, empresa, cobro, fecha de factura, emisora, factura. */
-const COLUMNAS = 10;
+const COLUMNAS = 11;
 
 const FILTROS_INICIALES: FiltrosFacturacion = {
   cohortId: null,
@@ -161,6 +162,10 @@ export function FacturacionClient({
   const [pasando, setPasando] = useState<Extract<BloqueDeFacturacion, { tipo: "empresa" }> | null>(null);
   /** Lo que se está escribiendo en la factura única de cada empresa, por clave de bloque. */
   const [borradoresDeEmpresa, setBorradoresDeEmpresa] = useState<Record<string, string>>({});
+  /** 2026-12-18 — La forma de pago elegida en cada fila (sin elegir = la de la empresa; particular = crédito). */
+  const [formasDePago, setFormasDePago] = useState<Record<string, "credito" | "contado">>({});
+  /** La factura de contado que espera que se diga cómo se pagó (diálogo abierto). */
+  const [cobrando, setCobrando] = useState<{ fila: FilaFacturacion; numero: string } | null>(null);
 
   const cargar = useCallback(
     async (silencioso = false) => {
@@ -328,7 +333,18 @@ export function FacturacionClient({
     );
   }
 
-  async function guardar(fila: FilaFacturacion) {
+  /** ¿Esta venta se puede cobrar al registrar la factura? Hace falta el permiso, un saldo y no ser parte de una venta de empresa. */
+  const admiteCobroDeContado = (f: FilaFacturacion) =>
+    estado === "pendientes" &&
+    puedeRegistrarCobro &&
+    !f.venta &&
+    f.amount !== null &&
+    f.amount > 0 &&
+    (f.cobro.saldo ?? 0) > 0;
+  const formaDePago = (f: FilaFacturacion): "credito" | "contado" =>
+    formasDePago[f.enrollmentId] ?? (f.empresa?.condicion?.toLowerCase().startsWith("contado") ? "contado" : "credito");
+
+  async function guardar(fila: FilaFacturacion, cobro: CobroDeContado | null = null) {
     const numero = normalizarNumero(borradores[fila.enrollmentId] ?? fila.invoiceNumber ?? "");
     const emisoraId = numero === null ? "" : (emisorasElegidas[fila.enrollmentId] ?? fila.emisora?.id ?? "");
     const fecha = numero === null ? "" : (fechasElegidas[fila.enrollmentId] ?? fila.fechaFactura ?? "");
@@ -362,7 +378,12 @@ export function FacturacionClient({
     const res = await fetch(`/api/enrollments/${fila.enrollmentId}/invoice`, {
       method: "PATCH",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ invoiceNumber: numero, issuingCompanyId: emisoraId || null, invoiceDate: fecha || null }),
+      body: JSON.stringify({
+        invoiceNumber: numero,
+        issuingCompanyId: emisoraId || null,
+        invoiceDate: fecha || null,
+        ...(cobro ? { cobro } : {}),
+      }),
     }).catch(() => null);
     setGuardando((g) => ({ ...g, [fila.enrollmentId]: false }));
 
@@ -371,7 +392,9 @@ export function FacturacionClient({
       notify.error(await mensajeDeError(res, "No se pudo guardar el número de factura. La venta quedó como estaba."));
       return;
     }
-    const data = (await res.json()) as { aviso: string | null };
+    setCobrando(null);
+    const data = (await res.json()) as { aviso: string | null; avisoDeCobro?: string | null };
+    if (data.avisoDeCobro) notify.warning(data.avisoDeCobro);
     setBorradores((b) => {
       const { [fila.enrollmentId]: _, ...resto } = b;
       return resto;
@@ -386,7 +409,7 @@ export function FacturacionClient({
     });
     if (data.aviso) notify.warning(data.aviso);
     else if (numero === null) notify.success(`Se borró la factura de ${fila.alumno}: vuelve a Pendientes.`);
-    else notify.success(`Factura ${numero} anotada para ${fila.alumno}.`);
+    else notify.success(cobro ? `Factura ${numero} y cobro registrados para ${fila.alumno}.` : `Factura ${numero} anotada para ${fila.alumno}.`);
   }
 
   /** Una sola factura para todos los alumnos de una empresa en el grupo. */
@@ -594,15 +617,13 @@ export function FacturacionClient({
                                 </span>
                               )}
                             </TableCell>
+                            <TableCell className="whitespace-nowrap">{dia(f.inicio)}</TableCell>
                             <TableCell className="whitespace-nowrap">
-                              <span>{dia(f.inicio)}</span>
-                              <span className="mt-0.5 block">
-                                {f.confirmada ? (
-                                  <Badge variant="success">Confirmado</Badge>
-                                ) : (
-                                  <Badge variant="secondary">Sin confirmar</Badge>
-                                )}
-                              </span>
+                              {f.confirmada ? (
+                                <Badge variant="success">Confirmado</Badge>
+                              ) : (
+                                <Badge variant="secondary">Sin confirmar</Badge>
+                              )}
                             </TableCell>
                             <TableCell>
                               {f.vendedor ? (
@@ -653,6 +674,12 @@ export function FacturacionClient({
                                   className="flex items-center gap-1.5"
                                   onSubmit={(e) => {
                                     e.preventDefault();
+                                    // Contado: antes de anotar la factura se pregunta cómo se pagó.
+                                    const numero = normalizarNumero(borrador);
+                                    if (numero !== null && admiteCobroDeContado(f) && formaDePago(f) === "contado") {
+                                      setCobrando({ fila: f, numero });
+                                      return;
+                                    }
                                     void guardar(f);
                                   }}
                                 >
@@ -680,6 +707,22 @@ export function FacturacionClient({
                                       setBorradores((b) => ({ ...b, [f.enrollmentId]: e.target.value }))
                                     }
                                   />
+                                  {admiteCobroDeContado(f) && (
+                                    <Select
+                                      className="h-8 w-28"
+                                      aria-label={`Forma de pago de la factura de ${f.alumno}`}
+                                      value={formaDePago(f)}
+                                      onChange={(e) =>
+                                        setFormasDePago((m) => ({
+                                          ...m,
+                                          [f.enrollmentId]: e.target.value as "credito" | "contado",
+                                        }))
+                                      }
+                                    >
+                                      <option value="credito">Crédito</option>
+                                      <option value="contado">Contado</option>
+                                    </Select>
+                                  )}
                                   <Button
                                     type="submit"
                                     size="sm"
@@ -694,7 +737,9 @@ export function FacturacionClient({
                                     }
                                   >
                                     {estado === "pendientes"
-                                      ? "Registrar factura"
+                                      ? admiteCobroDeContado(f) && formaDePago(f) === "contado"
+                                        ? "Registrar factura y cobro"
+                                        : "Registrar factura"
                                       : normalizarNumero(borrador) === f.invoiceNumber
                                         ? etiquetaDeCorreccion(!f.emisora, !f.fechaFactura, false)
                                         : "Corregir"}
@@ -885,6 +930,18 @@ export function FacturacionClient({
 
   return (
     <div className="space-y-5 p-6">
+      {cobrando && (
+        <CobroContadoDialog
+          alumno={cobrando.fila.alumno}
+          numeroDeFactura={cobrando.numero}
+          saldo={cobrando.fila.cobro.saldo ?? 0}
+          currency={cobrando.fila.currency}
+          fechaInicial={fechasElegidas[cobrando.fila.enrollmentId] ?? new Date().toISOString().slice(0, 10)}
+          guardando={guardando[cobrando.fila.enrollmentId] === true}
+          onCancel={() => setCobrando(null)}
+          onConfirm={(cobro) => void guardar(cobrando.fila, cobro)}
+        />
+      )}
       {pasando && (
         <PasarAVentaUnica
           bloque={pasando}
@@ -1137,6 +1194,7 @@ export function FacturacionClient({
                   <TableHead>Alumno</TableHead>
                   <TableHead>Curso y grupo</TableHead>
                   <TableHead>Inicio</TableHead>
+                  <TableHead>Confirmación</TableHead>
                   <TableHead>Vendedor</TableHead>
                   <TableHead className="text-right">Monto</TableHead>
                   <TableHead>Empresa</TableHead>

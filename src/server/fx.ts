@@ -5,6 +5,8 @@ import { scoped } from "@/lib/db/tenant";
 import { currentTenantScope } from "@/lib/db/tenant-context";
 import { withOrganizationScope } from "@/lib/db/with-tenant";
 import { leerTasas } from "@/lib/fx";
+import type { Currency } from "@/lib/db/schema";
+import { cotizacionOficial, type CotizacionDeCobro } from "@/lib/cobro-moneda";
 import { FX_MONEDAS, rangosAPedir, type FxMoneda, type RangoDeFechas, type Tasa } from "@/lib/fx-tasas";
 import { hoyEnZona } from "@/lib/recordatorios";
 import { organizationTimezone } from "@/server/finanzas-periodo";
@@ -151,6 +153,29 @@ export async function sincronizarCotizaciones(
       porMoneda.map((m) => ` · ${m.currency} ${m.ok ? "ok" : "falló"}`).join("")
   );
   return resultado;
+}
+
+/** Cuántos días de antigüedad tolera una cotización antes de pedir una actualización (fin de semana + feriados). */
+const DIAS_DE_TOLERANCIA = 5;
+
+/**
+ * 2026-12-18 (constitución 1.12.0) — La cotización oficial que se PRECARGA al
+ * registrar un cobro en otra moneda. Lee solo lo guardado. Si falta o es vieja,
+ * `actualizar: true` le avisa a quien llama que conviene correr una
+ * sincronización (después del commit, con el HTTP fuera de toda transacción).
+ */
+export async function cotizacionParaCobro(
+  organizationId: string,
+  input: { recibida: Currency; acreditada: Currency; dia: string }
+): Promise<{ cotizacion: CotizacionDeCobro | null; actualizar: boolean }> {
+  const tasas = await cotizacionesGuardadas(organizationId);
+  const cotizacion = cotizacionOficial({ ...input, tasas });
+  if (input.recibida === input.acreditada) return { cotizacion: null, actualizar: false };
+  const limite = new Date(Date.parse(`${input.dia}T00:00:00Z`) - DIAS_DE_TOLERANCIA * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const vieja = !cotizacion || (cotizacion.fecha !== null && cotizacion.fecha < limite);
+  return { cotizacion, actualizar: vieja };
 }
 
 /** Las organizaciones que tienen al menos un objetivo cargado (las únicas que necesitan cotizaciones). */

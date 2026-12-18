@@ -41,7 +41,13 @@ export type FilaDeCobro = {
   cuotas: { total: number; pagadas: number; vencidas: number };
   /** `AAAA-MM-DD` de la próxima cuota con saldo; `null` si no hay plan o está todo al día. */
   proximoVencimiento: string | null;
-  ultimoCobro: { fecha: string; medio: string; banco: string | null } | null;
+  ultimoCobro: {
+    fecha: string;
+    medio: string;
+    banco: string | null;
+    /** 2026-12-18 — Lo que entró si se pagó en otra moneda (lo acreditado va en la venta). */
+    recibido?: { currency: string; amount: number } | null;
+  } | null;
   /** Tiene número de factura: decide en qué pestaña de Facturación se abre la venta. */
   facturada: boolean;
 };

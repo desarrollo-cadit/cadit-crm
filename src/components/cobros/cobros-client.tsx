@@ -336,6 +336,11 @@ export function CobrosClient({
                                   {etiquetaDeMedio(f.ultimoCobro.medio)}
                                   {f.ultimoCobro.banco ? ` · ${f.ultimoCobro.banco}` : ""}
                                 </span>
+                                {f.ultimoCobro.recibido && (
+                                  <span className="block text-muted-foreground">
+                                    Pagó {dinero(f.ultimoCobro.recibido.amount, f.ultimoCobro.recibido.currency)}
+                                  </span>
+                                )}
                               </>
                             ) : (
                               <span className="text-muted-foreground">Sin cobros</span>

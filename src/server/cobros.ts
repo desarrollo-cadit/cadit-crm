@@ -1,6 +1,8 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { eq, inArray, isNull } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { validarCobroEnOtraMoneda } from "@/lib/cobro-moneda";
+import type { Currency } from "@/lib/db/schema";
 import type { MedioDePago } from "@/lib/medios-de-pago";
 import {
   armarFilasDeCobro,
@@ -56,6 +58,8 @@ export async function listarCobros(organizationId: string): Promise<FilaDeCobro[
         paidAt: p.paidAt,
         method: p.method,
         bank: p.bank,
+        receivedAmount: p.receivedAmount,
+        receivedCurrency: p.receivedCurrency,
       })
       .from(p)
       .where(scoped(p.organizationId, organizationId, inArray(p.enrollmentId, ids), isNull(p.voidedAt))),
@@ -76,7 +80,16 @@ export async function listarCobros(organizationId: string): Promise<FilaDeCobro[
   for (const x of pagos) {
     const previo = ultimo.get(x.enrollmentId);
     if (!previo || x.paidAt > previo._paidAt) {
-      ultimo.set(x.enrollmentId, { fecha: dia(x.paidAt), medio: x.method, banco: x.bank, _paidAt: x.paidAt });
+      ultimo.set(x.enrollmentId, {
+        fecha: dia(x.paidAt),
+        medio: x.method,
+        banco: x.bank,
+        recibido:
+          x.receivedAmount !== null && x.receivedCurrency
+            ? { currency: x.receivedCurrency, amount: x.receivedAmount }
+            : null,
+        _paidAt: x.paidAt,
+      });
     }
   }
 
@@ -87,7 +100,7 @@ export async function listarCobros(organizationId: string): Promise<FilaDeCobro[
         ...f,
         // Una venta ya pagada no tiene "próximo": no se le muestra un vencimiento viejo.
         proximoVencimiento: f.estado === "pagada" ? null : (proximo.get(f.ventaId) ?? null),
-        ultimoCobro: u ? { fecha: u.fecha, medio: u.medio, banco: u.banco } : null,
+        ultimoCobro: u ? { fecha: u.fecha, medio: u.medio, banco: u.banco, recibido: u.recibido ?? null } : null,
       };
     })
   );
@@ -102,6 +115,19 @@ export type CobroTotalInput = {
   /** Una clave por intento: un doble clic no cobra dos veces (cada pago deriva la suya). */
   idempotencyKey?: string | null;
   recordedBy?: string | null;
+  /**
+   * 2026-12-18 — Se pagó el saldo completo en otra moneda: lo que entró (todo) y
+   * la cotización mostrada. Se reparte entre las partes en proporción a lo que
+   * acredita cada una; el cobro total siempre «salda», así que la cotización
+   * guardada en cada parte es la que resulta de lo recibido.
+   */
+  foreign?: {
+    receivedCurrency: Currency;
+    receivedAmount: number;
+    fxRate: number;
+    fxRateDate: string | null;
+    fxSource: string;
+  } | null;
 };
 
 /**
@@ -125,6 +151,7 @@ export async function registrarCobroTotal(
   const [venta] = await db
     .select({
       amount: schema.enrollment.amount,
+      currency: schema.enrollment.currency,
       billingEnrollmentId: schema.enrollment.billingEnrollmentId,
     })
     .from(schema.enrollment)
@@ -139,19 +166,46 @@ export async function registrarCobroTotal(
   const pagos = await db
     .select({ amount: schema.payment.amount })
     .from(schema.payment)
-    .where(and(eq(schema.payment.enrollmentId, enrollmentId), isNull(schema.payment.voidedAt), eq(schema.payment.organizationId, organizationId)));
+    .where(
+      scoped(
+        schema.payment.organizationId,
+        organizationId,
+        eq(schema.payment.enrollmentId, enrollmentId),
+        isNull(schema.payment.voidedAt)
+      )
+    );
   const pagado = pagos.reduce((s, x) => s + x.amount, 0);
   const saldo = Math.max(0, venta.amount - pagado);
   if (saldo === 0) {
     return { ok: false, status: 409, code: "ya_cobrada", message: "Esta venta ya está cobrada por completo." };
   }
 
+  // Se valida ANTES de escribir la primera parte: un error acá no deja nada a medias.
+  if (input.foreign) {
+    const error = validarCobroEnOtraMoneda({ amount: saldo, currency: venta.currency }, input.foreign, {
+      saldar: true,
+    });
+    if (error) return { ok: false, status: 422, code: error.code, message: error.message };
+  }
+
   const cuotas = (await listInstallments(organizationId, enrollmentId)).filter((c) => !c.canceledAt);
   const partes = repartirCobroTotal(saldo, cuotas.map((c) => ({ id: c.id, number: c.number, balance: c.balance })));
 
   const creados: PaymentDto[] = [];
+  let recibidoRestante = input.foreign?.receivedAmount ?? 0;
   for (const [n, parte] of partes.entries()) {
+    const esUltima = n === partes.length - 1;
+    const recibidoDeLaParte = input.foreign
+      ? esUltima
+        ? recibidoRestante
+        : Math.round((input.foreign.receivedAmount * parte.amount) / saldo)
+      : 0;
+    recibidoRestante -= recibidoDeLaParte;
     const r = await recordPayment(organizationId, enrollmentId, {
+      foreign:
+        input.foreign && recibidoDeLaParte > 0
+          ? { ...input.foreign, receivedAmount: recibidoDeLaParte, saldar: true }
+          : null,
       installmentId: parte.installmentId,
       amount: parte.amount,
       paidAt: input.paidAt,

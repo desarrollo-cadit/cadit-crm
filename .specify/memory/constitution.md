@@ -1,7 +1,24 @@
 <!--
 SYNC IMPACT REPORT
 ==================
-Versión: 1.10.0 → 1.11.0
+Versión: 1.11.0 → 1.12.0
+
+Cambios (1.12.0, 2026-12-18, aprobada por el dueño para los cobros en otra
+moneda):
+  - Principio II, ítem de cotizaciones oficiales AMPLIADO: además de medir el
+    objetivo de facturación en USD, las MISMAS cotizaciones (BCU y BCP, tras el
+    mismo adaptador `src/lib/fx`) precargan la cotización de un cobro registrado
+    en una moneda distinta a la de la venta. Condiciones nuevas: (h) la
+    cotización usada se CONGELA en el pago (`payment.fx_*`) y nunca se recalcula
+    después: un saldo no cambia porque el banco publique otro día; (i) la
+    persona puede corregirla (queda marcada «manual»); (j) la pantalla dice qué
+    cotización se tomó, de qué banco y de qué día. (f) se amplía: no se llama a
+    nadie mientras no haya un objetivo cargado NI se registre un cobro en otra
+    moneda; para el cobro, la actualización corre bajo demanda y solo si falta
+    la cotización pedida o está vieja. Sin cambios en (a)–(e) y (g).
+  Bump: MINOR — misma dependencia, nuevo uso.
+
+Versión anterior: 1.10.0 → 1.11.0
 
 Cambios (1.11.0, 2026-12-03, aprobada por el dueño para el objetivo de
 facturación en USD):
@@ -329,7 +346,9 @@ dependencias externas en runtime es CERRADA:
   fuente —si cae, se usa la última cotización guardada—; (d) lo absurdo se
   descarta; (e) la pantalla dice qué cotización usa, de qué banco y de qué día;
   (f) OPCIONAL, con `FX_API_BASE_URL` para una instancia propia; (g) los tests
-  JAMÁS llaman a Frankfurter real.
+  JAMÁS llaman a Frankfurter real. Desde 1.12.0 también precarga la cotización
+  de un cobro en otra moneda: (h) se congela en el pago y no se recalcula; (i)
+  es editable y entonces queda «manual»; (j) la pantalla dice banco y día.
 - **PROHIBIDO en v1**: almacenamiento de objetos externo (S3/R2), Stripe u otro
   billing, y servicios de Google. Cualquier feature que los requiera queda fuera
   del alcance de v1.
@@ -537,4 +556,4 @@ práctica, convención o preferencia; ante un conflicto, gana la constitución.
 - **Propagación**: al enmendar la constitución se revisan y, si procede, se actualizan
   las plantillas dependientes (plan, spec, tasks).
 
-**Version**: 1.11.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-12-03
+**Version**: 1.12.0 | **Ratified**: 2026-07-09 | **Last Amended**: 2026-12-18

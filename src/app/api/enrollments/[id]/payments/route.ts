@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cobroEnOtraMonedaSchema } from "@/lib/cobro-moneda-schema";
 import { positiveMinorAmount } from "@/lib/money-schema";
 import { MEDIOS_DE_PAGO_ELEGIBLES } from "@/lib/medios-de-pago";
 import { apiError, parseBody, requireCapability } from "@/lib/api";
@@ -24,6 +25,8 @@ const createSchema = z.object({
    * "Registrar pago" no cobra dos veces.
    */
   idempotencyKey: z.string().max(120).nullable().optional(),
+  /** 2026-12-18 — Pagó en otra moneda: `amount` es lo acreditado y esto, lo que entró y la cotización. */
+  foreign: cobroEnOtraMonedaSchema.nullable().optional(),
 });
 
 /** 008 — Registro de un pago. Admite el pago PARCIAL de una cuota (DV-002). */
@@ -43,6 +46,7 @@ export const POST = requireCapability(
     bank: body.data.bank ?? null,
     notes: body.data.notes ?? null,
     idempotencyKey: body.data.idempotencyKey ?? null,
+    foreign: body.data.foreign ? { ...body.data.foreign, fxRateDate: body.data.foreign.fxRateDate ?? null } : null,
     recordedBy: session.userId,
   });
   if (!result.ok) return apiError(result.status, result.code, result.message);

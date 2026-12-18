@@ -2303,6 +2303,18 @@ export const payment = pgTable(
     paidAt: timestamp("paid_at").notNull(),
     // 2026-12-09 — La lista vive en `src/lib/medios-de-pago.ts`. Sin CHECK en la base: sumar un medio no pide migración.
     method: text("method", { enum: MEDIOS_DE_PAGO }).notNull(),
+    /**
+     * 2026-12-18 — Cobro en otra moneda (migración 0112). `amount`/`currency` son
+     * lo ACREDITADO (moneda de la venta); estas columnas guardan lo que entró de
+     * verdad y la cotización CONGELADA con que se convirtió. Todas NULL = se pagó
+     * en la moneda de la venta. `fxRate` = unidades de `receivedCurrency` por 1
+     * unidad de `currency`. `fxSource`: bcu | bcp | bcu+bcp | manual.
+     */
+    receivedAmount: bigint("received_amount", { mode: "number" }),
+    receivedCurrency: text("received_currency", { enum: CURRENCIES }),
+    fxRate: numeric("fx_rate", { precision: 18, scale: 8 }),
+    fxRateDate: date("fx_rate_date", { mode: "string" }),
+    fxSource: text("fx_source"),
     /** 008 (DV-006) — el recibo es del PAGO; la factura sigue en `enrollment`. */
     receiptNumber: text("receipt_number"),
     /** 2026-11-06 — Banco (o cuenta) por donde entró el pago. Texto libre, opcional. */

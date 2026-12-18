@@ -41,10 +41,17 @@ describe("payment methods", () => {
   it("the routes that record a payment accept only the offered methods", () => {
     for (const ruta of [
       ["src", "app", "api", "enrollments", "[id]", "payments", "route.ts"],
-      ["src", "app", "api", "enrollments", "[id]", "payments", "total", "route.ts"],
       ["src", "app", "api", "cohorts", "[id]", "billing", "bulk", "route.ts"],
+      // El cobro total y el de la factura de contado comparten el cuerpo (2026-12-18).
+      ["src", "lib", "cobro-moneda-schema.ts"],
     ]) {
       expect(leer(...ruta), ruta.join("/")).toContain("z.enum(MEDIOS_DE_PAGO_ELEGIBLES)");
+    }
+    for (const ruta of [
+      ["src", "app", "api", "enrollments", "[id]", "payments", "total", "route.ts"],
+      ["src", "app", "api", "enrollments", "[id]", "invoice", "route.ts"],
+    ]) {
+      expect(leer(...ruta), ruta.join("/")).toContain("cobroContadoSchema");
     }
   });
 

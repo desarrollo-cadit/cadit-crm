@@ -1,20 +1,12 @@
-import { z } from "zod";
 import { apiError, parseBody, requireCapability } from "@/lib/api";
-import { MEDIOS_DE_PAGO_ELEGIBLES } from "@/lib/medios-de-pago";
+import { cobroContadoSchema } from "@/lib/cobro-moneda-schema";
 import { registrarCobroTotal } from "@/server/cobros";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-const bodySchema = z.object({
-  paidAt: z.coerce.date(),
-  method: z.enum(MEDIOS_DE_PAGO_ELEGIBLES),
-  receiptNumber: z.string().max(60).nullable().optional(),
-  bank: z.string().max(120).nullable().optional(),
-  notes: z.string().max(4000).nullable().optional(),
-  idempotencyKey: z.string().max(120).nullable().optional(),
-});
+const bodySchema = cobroContadoSchema;
 
 /**
  * 2026-12-03 — Registra el COBRO TOTAL de una venta: el saldo completo de una
@@ -28,6 +20,7 @@ export const POST = requireCapability("cobranza.registrar", async (session, req:
 
   const result = await registrarCobroTotal(session.organizationId, id, {
     ...body.data,
+    foreign: body.data.foreign ? { ...body.data.foreign, fxRateDate: body.data.foreign.fxRateDate ?? null } : null,
     recordedBy: session.userId,
   });
   if (!result.ok) return apiError(result.status, result.code, result.message);

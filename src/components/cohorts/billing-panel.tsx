@@ -10,7 +10,8 @@ import { notify } from "@/lib/notify";
 import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO_ELEGIBLES, etiquetaDeMedio } from "@/lib/medios-de-pago";
 import { formatAmount, formatCalendarDay } from "@/lib/utils";
 import { Modal, useDirty } from "@/components/ui/modal";
-import { MoneyInput } from "@/components/ui/money-input";
+import { MontoDeCobro, type ValorDeCobro } from "@/components/cobros/monto-de-cobro";
+import { leyendaDeCotizacion } from "@/lib/cobro-moneda";
 
 type Currency = "UYU" | "PYG" | "USD";
 type Status = "pagada" | "parcial" | "vencida" | "pendiente";
@@ -32,6 +33,14 @@ type Payment = {
   installmentId: string | null;
   amount: number;
   currency: Currency;
+  /** Lo que entró si se pagó en otra moneda, con la cotización congelada. */
+  received: {
+    currency: Currency;
+    amount: number;
+    fxRate: number;
+    fxRateDate: string | null;
+    fxSource: string;
+  } | null;
   paidAt: string;
   method: string;
   receiptNumber: string | null;
@@ -316,7 +325,18 @@ export function BillingPanel({
           {payments.map((p) => (
             <li key={p.id} className="flex items-center gap-2">
               <span className={p.voidedAt ? "line-through" : ""}>
-                {day(p.paidAt)} · {money(p.amount, p.currency)} · {etiquetaDeMedio(p.method)}
+                {day(p.paidAt)} · {money(p.amount, p.currency)}
+                {p.received
+                  ? ` (pagó ${money(p.received.amount, p.received.currency)} · ${leyendaDeCotizacion({
+                      acreditada: p.currency,
+                      recibida: p.received.currency,
+                      rate: p.received.fxRate,
+                      fecha: p.received.fxRateDate,
+                      fuente: p.received.fxSource,
+                    })})`
+                  : ""}
+                {" · "}
+                {etiquetaDeMedio(p.method)}
                 {p.bank ? ` · ${p.bank}` : ""}
                 {p.installmentId
                   ? ` · cuota #${installments.find((i) => i.id === p.installmentId)?.number ?? "?"}`
@@ -452,14 +472,19 @@ function PaymentForm({
 }) {
   const [installmentId, setInstallmentId] = useState<string | null>(initialInstallmentId);
   const installment = installments.find((i) => i.id === installmentId) ?? null;
-  const [amount, setAmount] = useState<number | null>(installment?.balance ?? null);
+  /** Lo acreditado en la moneda de la venta y, si pagó en otra, lo que entró y la cotización. */
+  const [cobro, setCobro] = useState<ValorDeCobro>({
+    amount: installment?.balance ?? null,
+    foreign: null,
+    saldar: false,
+  });
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
   const [method, setMethod] = useState("transferencia");
   const [receiptNumber, setReceiptNumber] = useState("");
   const [bank, setBank] = useState("");
   const [saving, setSaving] = useState(false);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const dirty = useDirty({ amount, paidAt, method, receiptNumber, bank, installmentId });
+  const dirty = useDirty({ amount: cobro.amount, paidAt, method, receiptNumber, bank, installmentId });
 
   async function submit() {
     setSaving(true);
@@ -468,7 +493,8 @@ function PaymentForm({
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         installmentId,
-        amount,
+        amount: cobro.amount,
+        foreign: cobro.foreign ? { ...cobro.foreign, saldar: cobro.saldar } : null,
         paidAt,
         method,
         bank: bank.trim() || null,
@@ -519,7 +545,7 @@ function PaymentForm({
                 const id = e.target.value || null;
                 setInstallmentId(id);
                 const destino = installments.find((i) => i.id === id);
-                if (destino) setAmount(destino.balance);
+                if (destino) setCobro((c) => (c.foreign ? c : { amount: destino.balance, foreign: null, saldar: false }));
               }}
             >
               <option value="">A cuenta (seña, sin cuota)</option>
@@ -531,15 +557,6 @@ function PaymentForm({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="pay-amount">Monto</Label>
-            <MoneyInput
-              id="pay-amount"
-              value={amount}
-              onChange={setAmount}
-              currency={installment?.currency ?? currency}
-            />
-          </div>
-          <div className="space-y-1.5">
             <Label htmlFor="pay-date">Fecha del pago</Label>
             <Input
               id="pay-date"
@@ -548,6 +565,14 @@ function PaymentForm({
               onChange={(e) => setPaidAt(e.target.value)}
             />
           </div>
+          <MontoDeCobro
+            idBase="pay"
+            acreditada={installment?.currency ?? currency}
+            saldo={installment?.balance ?? null}
+            fecha={paidAt}
+            valor={cobro}
+            onChange={setCobro}
+          />
           <div className="space-y-1.5">
             <Label htmlFor="pay-method">Medio</Label>
             <Select
@@ -586,7 +611,7 @@ function PaymentForm({
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>
-          <Button disabled={saving || !amount} onClick={() => void submit()}>
+          <Button disabled={saving || !cobro.amount} onClick={() => void submit()}>
             {saving ? "Registrando…" : "Registrar"}
           </Button>
         </div>
