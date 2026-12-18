@@ -161,6 +161,36 @@ export async function cambiarRecordatorio(
   return { ok: true, recordatorio: await leerUno(organizationId, id) };
 }
 
+/**
+ * Una interacción con el contacto (una nota, «le escribí por correo / WhatsApp»)
+ * da por hechos los recordatorios pendientes que YA vencieron (día <= hoy en la
+ * zona de la organización): era justamente lo que había que hacer. Los de fecha
+ * futura quedan. Quien interactuó figura como quien lo resolvió. Devuelve
+ * cuántos cerró.
+ */
+export async function resolverVencidosPorInteraccion(
+  organizationId: string,
+  contactId: string,
+  userId: string,
+  now: Date = new Date()
+): Promise<number> {
+  const hoy = hoyEnZona(now, await organizationTimezone(organizationId));
+  const cerrados = await getDb()
+    .update(schema.contactReminder)
+    .set({ doneAt: now, doneByUserId: userId })
+    .where(
+      scoped(
+        schema.contactReminder.organizationId,
+        organizationId,
+        eq(schema.contactReminder.contactId, contactId),
+        isNull(schema.contactReminder.doneAt),
+        lte(schema.contactReminder.dueDate, hoy)
+      )
+    )
+    .returning({ id: schema.contactReminder.id });
+  return cerrados.length;
+}
+
 /** Los recordatorios de un contacto como eventos de la línea de tiempo (creado y resuelto). */
 export async function recordatoriosParaLinea(organizationId: string, contactId: string) {
   const filas = await base().where(

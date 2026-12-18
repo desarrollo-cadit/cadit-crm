@@ -4,7 +4,7 @@ import { newId } from "@/lib/db/ids";
 import { scoped } from "@/lib/db/tenant";
 import { estadoDeMarketingDelContacto } from "@/server/marketing/unsubscribe";
 import { eventosDelHilo, type EventoDelHilo } from "@/lib/eventos-del-hilo";
-import { recordatoriosParaLinea } from "@/server/recordatorios";
+import { recordatoriosParaLinea, resolverVencidosPorInteraccion } from "@/server/recordatorios";
 import {
   armarLineaDeTiempo,
   entradasDeMarketing,
@@ -278,6 +278,8 @@ export async function registrarActividad(
     })
     .returning();
   if (!row) return null;
+  // Escribirle o anotar algo ES la interacción que el recordatorio vencido pedía.
+  await resolverVencidosPorInteraccion(organizationId, contactId, authorUserId, now);
   const [autor] = await getDb()
     .select({ name: schema.user.name })
     .from(schema.user)
