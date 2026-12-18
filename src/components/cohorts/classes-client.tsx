@@ -5,6 +5,7 @@ import { Ban, CalendarClock, CalendarDays, DoorOpen, Link2, Trash2, Video } from
 import { RecessManager } from "@/components/academic/recess-manager";
 import { CrearReemplazos } from "@/components/cohorts/crear-reemplazos";
 import { MaterialPorAsignar } from "@/components/cohorts/material-por-asignar";
+import { NuevaClase } from "@/components/cohorts/nueva-clase";
 import { MoverClase, ReprogramarClase, SuspenderClase } from "@/components/cohorts/suspender-clase";
 import { ResourcesPanel, useClassMaterial } from "@/components/academic/resources-panel";
 import { Badge } from "@/components/ui/badge";
@@ -123,6 +124,7 @@ export function ClassesClient({
   const [reprogramando, setReprogramando] = useState<ClassRow | null>(null);
   const [moviendo, setMoviendo] = useState<ClassRow | null>(null);
   const [creandoReemplazos, setCreandoReemplazos] = useState(false);
+  const [creandoClase, setCreandoClase] = useState(false);
   const [rangoDesde, setRangoDesde] = useState("");
   const [rangoHasta, setRangoHasta] = useState("");
   const [borrando, setBorrando] = useState(false);
@@ -418,6 +420,16 @@ export function ClassesClient({
           <Button size="sm" onClick={() => setCreandoReemplazos(true)}>
             <CalendarClock className="h-4 w-4" aria-hidden />
             Crear reemplazos
+          </Button>
+        </div>
+      )}
+
+      {/* 2026-12-18 — Un grupo que lleva más clases de las planeadas. */}
+      {canEdit && !data.projected && (
+        <div className="flex justify-end">
+          <Button size="sm" variant="outline" onClick={() => setCreandoClase(true)}>
+            <CalendarDays className="h-4 w-4" aria-hidden />
+            Nueva clase
           </Button>
         </div>
       )}
@@ -720,6 +732,13 @@ export function ClassesClient({
           cohortId={cohortId}
           clase={{ ...moviendo, id: moviendo.id }}
           onClose={() => setMoviendo(null)}
+          onChanged={() => void refetch()}
+        />
+      )}
+      {creandoClase && (
+        <NuevaClase
+          cohortId={cohortId}
+          onClose={() => setCreandoClase(false)}
           onChanged={() => void refetch()}
         />
       )}

@@ -290,6 +290,119 @@ async function escribirReprogramacion(
   };
 }
 
+export type ClaseNuevaInput = {
+  /** "YYYY-MM-DD" — el día de la clase (se guarda como su medianoche UTC). */
+  date: string;
+  /** Sin horario propio, hereda el del grupo. */
+  startTime: string | null;
+  endTime: string | null;
+  topic: string | null;
+  /** Dar clase en un día de receso o feriado exige decirlo explícitamente. */
+  confirmRecess: boolean;
+  /** `academico.editar`: estirar el fin y la entrega final es editar el grupo. */
+  puedeMoverFechas: boolean;
+};
+
+export type ClaseNuevaDto = ReprogramacionDto & {
+  number: number;
+  /** "El fin del curso pasa a ser 25/11 y la entrega final a 02/12." — null si no se movió nada. */
+  aviso: string | null;
+};
+
+/**
+ * 2026-12-18 — Agrega una clase NUEVA al grupo (no es un reemplazo: no hay
+ * suspendida de por medio). Hay grupos que llevan más clases de las planeadas.
+ * Va al final del cronograma (máximo + 1) y hereda horario y profesor del grupo.
+ *
+ * Si cae después del fin del grupo, el fin se estira y la entrega final se corre
+ * los mismos días, en la misma transacción y sin pedir confirmación: la regla es
+ * `planDeReemplazo` (opción `correr`), la misma que usa suspender, y la pantalla
+ * avisa ANTES con `efectoDelReemplazo`. El `aviso` dice lo que se escribió.
+ */
+export async function crearClaseNueva(
+  organizationId: string,
+  cohortId: string,
+  input: ClaseNuevaInput
+): Promise<ClassChangeResult<ClaseNuevaDto>> {
+  const db = getDb();
+  const [grupo] = await db
+    .select({
+      endDate: schema.cohort.endDate,
+      deliveryDeadline: schema.cohort.deliveryDeadline,
+      startTime: schema.cohort.startTime,
+      endTime: schema.cohort.endTime,
+      teacherId: schema.cohort.teacherId,
+    })
+    .from(schema.cohort)
+    .where(scoped(schema.cohort.organizationId, organizationId, eq(schema.cohort.id, cohortId)))
+    .limit(1);
+  if (!grupo) return { ok: false, status: 404, code: "not_found", message: "Grupo no encontrado" };
+
+  if (validarReceso({ name: "x", fromDate: input.date, toDate: input.date })) {
+    return { ok: false, status: 422, code: "invalid_body", message: "La fecha de la clase no es válida." };
+  }
+  const nuevaFecha = new Date(`${input.date}T00:00:00.000Z`);
+
+  const recesos = recesosDeCohorte(await leerRecesos(db, organizationId, [cohortId]), cohortId);
+  const receso = fechaEnReceso(nuevaFecha, recesos);
+  if (receso && !input.confirmRecess) {
+    return {
+      ok: false,
+      status: 409,
+      code: "en_receso",
+      receso: receso.name,
+      message: `La fecha elegida cae en "${receso.name}". Confirmá que querés dar clase igual ese día.`,
+    };
+  }
+
+  const plan = planDeReemplazo({
+    endDate: grupo.endDate ? diaCalendario(grupo.endDate) : null,
+    deliveryDeadline: grupo.deliveryDeadline ? diaCalendario(grupo.deliveryDeadline) : null,
+    reemplazo: input.date,
+    confirmaExtension: true,
+    puedeMoverFechas: input.puedeMoverFechas,
+    opcion: { tipo: "correr" },
+  });
+  if (!plan.ok) return { ok: false, status: plan.status, code: plan.code, message: plan.message };
+
+  const [ultimo] = await db
+    .select({ n: max(schema.classSession.number) })
+    .from(schema.classSession)
+    .where(scoped(schema.classSession.organizationId, organizationId, eq(schema.classSession.cohortId, cohortId)));
+
+  const startTime = input.startTime ?? grupo.startTime;
+  const endTime = input.endTime ?? grupo.endTime;
+  const id = newId("classSession");
+  const number = (ultimo?.n ?? 0) + 1;
+  await db.insert(schema.classSession).values({
+    id,
+    organizationId,
+    cohortId,
+    number,
+    date: nuevaFecha,
+    startTime,
+    endTime,
+    hours: hoursFromTimes(startTime, endTime),
+    teacherId: grupo.teacherId,
+    topic: input.topic,
+  });
+
+  // Misma transacción que la clase: si el grupo no se actualiza, LANZA y revierte todo.
+  await extenderGrupo(organizationId, cohortId, plan);
+
+  return {
+    ok: true,
+    data: {
+      id,
+      number,
+      date: nuevaFecha.toISOString(),
+      endDate: plan.endDate,
+      deliveryDeadline: plan.deliveryDeadline,
+      aviso: avisoDeExtension(plan),
+    },
+  };
+}
+
 /** Escribe en el grupo lo que `planDeReemplazo` decidió. LANZA si no puede. */
 async function extenderGrupo(
   organizationId: string,
