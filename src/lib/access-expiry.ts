@@ -154,8 +154,10 @@ export function referenciaDeRecorrido(r: RecorridoFechas): string | null {
  * - `calculado`: un mes después de la referencia.
  * - `manual`: alguien del staff fijó la fecha (más tarde o más temprano).
  * - `sin_fecha`: no hay referencia ni fecha manual: no vence.
+ * - `baja`: la inscripción se dio de baja (`enrollment.withdrawn_at`): corta en
+ *   ese instante, gane lo que gane la fecha manual o una prórroga.
  */
-export type OrigenDeAcceso = "calculado" | "manual" | "sin_fecha";
+export type OrigenDeAcceso = "calculado" | "manual" | "sin_fecha" | "baja";
 
 export type EstadoDeAcceso = {
   /** Último día con acceso (inclusive). `null` = no vence. */
@@ -195,7 +197,13 @@ export function diaDeProrrogaMasTardia(dueAts: readonly Date[], timeZone: string
  * - La fecha manual reemplaza a la calculada, como siempre.
  */
 export function estadoDeAcceso(
-  input: { referencia: string | null; override: string | null; prorroga?: string | null },
+  input: {
+    referencia: string | null;
+    override: string | null;
+    prorroga?: string | null;
+    /** Baja de la inscripción: el acceso terminó cuando se dio. */
+    withdrawnAt?: Date | null;
+  },
   now: Date,
   timeZone: string
 ): EstadoDeAcceso {
@@ -203,6 +211,17 @@ export function estadoDeAcceso(
   const calculada = input.referencia
     ? maxDia([sumarMeses(input.referencia, MESES_DE_ACCESO), prorroga])
     : null;
+  if (input.withdrawnAt) {
+    return {
+      hasta: hoyEnZona(input.withdrawnAt, timeZone),
+      calculada,
+      referencia: input.referencia,
+      prorroga,
+      origen: "baja",
+      vencido: now.getTime() >= input.withdrawnAt.getTime(),
+      terminaEn: input.withdrawnAt.toISOString(),
+    };
+  }
   const hasta = input.override ?? calculada;
   const origen: OrigenDeAcceso = input.override ? "manual" : calculada ? "calculado" : "sin_fecha";
   const fin = hasta ? accesoTerminaEn(hasta, timeZone) : null;

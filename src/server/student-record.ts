@@ -42,6 +42,8 @@ import {
 
 export type RecordCourse = {
   enrollmentId: string;
+  /** Baja de la inscripción (`null` = vigente): el legajo la conserva y la rotula. */
+  withdrawn?: { at: string; reason: string } | null;
   cohortId: string | null;
   cohortName: string;
   courseName: string;
@@ -103,6 +105,8 @@ export type RecordCourse = {
  */
 export type RecordModule = {
   enrollmentId: string;
+  /** Baja de la inscripción; el módulo solo la hereda de su madre. */
+  withdrawn?: { at: string; reason: string } | null;
   cohortId: string | null;
   cohortName: string;
   courseName: string;
@@ -441,6 +445,9 @@ export async function getStudentRecord(
     return {
       dispensada: dispensa !== null,
       enrollmentId: enrollment.id,
+      withdrawn: enrollment.withdrawnAt
+        ? { at: enrollment.withdrawnAt.toISOString(), reason: enrollment.withdrawnReason ?? "" }
+        : null,
       cohortId: cohort?.id ?? null,
       cohortName: cohort?.name ?? course?.name ?? "Lead sin grupo",
       courseName: course?.name ?? "—",

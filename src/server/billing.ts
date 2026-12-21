@@ -4,6 +4,7 @@ import { CURRENCIES, type Currency } from "@/lib/db/schema";
 import type { MedioDePago } from "@/lib/medios-de-pago";
 import { newId } from "@/lib/db/ids";
 import { minorFromDb, splitMinor } from "@/lib/money";
+import { deudaVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import {
   FUENTE_MANUAL,
@@ -816,6 +817,10 @@ export async function listOverdue(
         isNull(schema.enrollment.parentEnrollmentId),
         isNull(schema.enrollment.billingEnrollmentId),
         isNull(schema.contact.archivedAt),
+        // Baja con las cuotas ANULADAS: no debe nada (sin este filtro, al no
+        // quedar cuotas vigentes pasaría por "venta sin plan" y figuraría vencida).
+        // Baja con las cuotas dejadas pendientes: se sigue cobrando.
+        deudaVigente(),
         gt(schema.enrollment.amount, 0),
         isNotNull(schema.enrollment.invoiceNumber),
         sql`btrim(${schema.enrollment.invoiceNumber}) <> ''`,

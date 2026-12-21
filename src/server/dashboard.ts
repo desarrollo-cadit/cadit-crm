@@ -1,6 +1,7 @@
 import { and, count, gte, isNotNull, lte } from "drizzle-orm";
 import { cohorteNoEsDeTaller } from "@/server/workshop-scope";
 import { getDb, schema } from "@/lib/db";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { listCalendarClasses, type CalendarClassDto } from "@/server/classes";
 import { organizationTimezone } from "@/server/finanzas-periodo";
@@ -71,6 +72,8 @@ export async function dashboardSummary(
           // `cohort_id` nulo es el LEAD GENERAL del pipeline: interés
           // comercial, no cursada. Contarlo infla el número.
           isNotNull(schema.enrollment.cohortId),
+          // Una baja dejó de ser alumno: no infla el número.
+          inscripcionVigente(),
           // 033 (FR-021) — Quien vino a un taller tampoco es alumno de la academia.
           cohorteNoEsDeTaller(schema.enrollment.cohortId)
         )

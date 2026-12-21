@@ -3,6 +3,7 @@ import { etapasSinCursar } from "@/lib/disciplinas";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import {
   evaluacionEsDeGrupoConEvaluaciones,
@@ -1287,7 +1288,9 @@ export async function cohortGrading(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        eq(schema.enrollment.cohortId, cohortId)
+        eq(schema.enrollment.cohortId, cohortId),
+        // Una baja no se califica ni entra en el resultado final del grupo.
+        inscripcionVigente()
       )
     )
     .orderBy(asc(schema.contact.firstName));

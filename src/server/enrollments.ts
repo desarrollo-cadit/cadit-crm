@@ -6,6 +6,7 @@ import { recordPayment, type RecordPaymentInput } from "@/server/billing";
 import { getDb, schema } from "@/lib/db";
 import type { Currency } from "@/lib/db/schema";
 import { newId } from "@/lib/db/ids";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { normalizePhoneOrRaw } from "@/lib/phone";
 import {
@@ -565,6 +566,18 @@ export type RosterEntryDto = {
    */
   parentHadOwnLicense: boolean;
   /**
+   * Baja de la inscripción (`null` = vigente). El roster las trae a todas y la
+   * pantalla separa las bajas en su propia sección: la baja no se borra, se ve.
+   * Las cuotas se ven en Cobros según `debt` (`kept` sigue cobrándose).
+   */
+  withdrawn?: {
+    at: string;
+    reason: string;
+    debt: "cancelled" | "kept" | null;
+    /** El id del usuario que la dio; `null` si ya no está. */
+    by: string | null;
+  } | null;
+  /**
    * 012 (T017/T017d) — Acceso al portal del alumno.
    *
    * `blockedReason` viaja en el DTO para que la pantalla pueda decir POR QUÉ
@@ -732,6 +745,14 @@ export function buildRosterEntry(
       propio: enrollment.licenseEmail,
     },
     parentHadOwnLicense: parent?.hadOwnLicense ?? false,
+    withdrawn: enrollment.withdrawnAt
+      ? {
+          at: enrollment.withdrawnAt.toISOString(),
+          reason: enrollment.withdrawnReason ?? "",
+          debt: enrollment.withdrawnDebt ?? null,
+          by: enrollment.withdrawnBy,
+        }
+      : null,
   };
   if (!capabilities.includes("cobranza.ver")) return base;
   return {
@@ -1178,7 +1199,9 @@ export async function exportCohortRosterCsv(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        eq(schema.enrollment.cohortId, cohortId)
+        eq(schema.enrollment.cohortId, cohortId),
+        // El CSV es para licencias y listas de trabajo: sin las bajas.
+        inscripcionVigente()
       )
     )
     .orderBy(asc(schema.contact.firstName));

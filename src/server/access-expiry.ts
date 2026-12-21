@@ -45,6 +45,8 @@ type FilaInscripcion = {
   accessUntil: Date | null;
   accessUntilSetAt: Date | null;
   accessUntilSetByName: string | null;
+  /** Baja de la inscripción: corta el acceso (se lee como vencido). */
+  withdrawnAt: Date | null;
 };
 
 /** La zona de la academia. Sin organización (no debería pasar), la de siempre. */
@@ -69,6 +71,7 @@ async function filasDeInscripciones(
       accessUntil: schema.enrollment.accessUntil,
       accessUntilSetAt: schema.enrollment.accessUntilSetAt,
       accessUntilSetByName: schema.user.name,
+      withdrawnAt: schema.enrollment.withdrawnAt,
     })
     .from(schema.enrollment)
     .leftJoin(schema.user, eq(schema.enrollment.accessUntilSetBy, schema.user.id))
@@ -258,6 +261,8 @@ export async function estadosDeAcceso(
           referencia,
           override: r.accessUntil ? diaCalendario(r.accessUntil) : null,
           prorroga: diaDeProrrogaMasTardia(prorrogas, timeZone),
+          // La madre y sus módulos se dan de baja juntos (se estampan a la vez).
+          withdrawnAt: r.withdrawnAt,
         },
         now,
         timeZone
@@ -366,12 +371,21 @@ export async function fijarAccesoHasta(
       id: schema.enrollment.id,
       parentEnrollmentId: schema.enrollment.parentEnrollmentId,
       cohortId: schema.enrollment.cohortId,
+      withdrawnAt: schema.enrollment.withdrawnAt,
     })
     .from(schema.enrollment)
     .where(scoped(schema.enrollment.organizationId, organizationId, eq(schema.enrollment.id, enrollmentId)))
     .limit(1);
   if (!fila) {
     return { ok: false, status: 404, code: "not_found", message: "Inscripción no encontrada" };
+  }
+  if (fila.withdrawnAt) {
+    return {
+      ok: false,
+      status: 422,
+      code: "de_baja",
+      message: "Esta inscripción está dada de baja: reactivala para devolverle el acceso.",
+    };
   }
   if (fila.parentEnrollmentId) {
     return {

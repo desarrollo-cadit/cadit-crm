@@ -35,6 +35,8 @@ import { LicenseList } from "@/components/enrollments/license-list";
 import { LicenseEmailField } from "@/components/enrollments/license-email";
 import { EnrollmentCommercialForm } from "@/components/enrollments/enrollment-commercial-form";
 import { CancelEnrollmentAction } from "@/components/enrollments/cancel-enrollment";
+import { WithdrawEnrollmentAction } from "@/components/enrollments/withdraw-enrollment";
+import { WithdrawnSection } from "@/components/enrollments/withdrawn-section";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BulkSendsPanel } from "@/components/cohorts/bulk-sends-panel";
 import { ConfirmSendDialog } from "@/components/cohorts/confirm-send-dialog";
@@ -393,10 +395,13 @@ export function RosterClient({
   // se decide con la primera fila, porque el servidor recorta el DTO entero.
   const showFinance = Boolean(roster?.enrollments[0] && isFullAccess(roster.enrollments[0]));
 
-  const total = roster?.enrollments.length ?? 0;
+  // Las bajas se ven aparte (con fecha y motivo): no son cursantes.
+  const vigentes = roster?.enrollments.filter((e) => !e.withdrawn) ?? [];
+  const bajas = roster?.enrollments.filter((e) => e.withdrawn) ?? [];
+  const total = vigentes.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pageStart = Math.min(page, totalPages - 1) * PAGE_SIZE;
-  const pageEntries = roster?.enrollments.slice(pageStart, pageStart + PAGE_SIZE) ?? [];
+  const pageEntries = vigentes.slice(pageStart, pageStart + PAGE_SIZE);
   /** 035 (FR-012) — Lo asignado al grupo de ESTA cohorte, con nombre. */
   const grupo = (roster?.cohort.groupLicenses ?? []).map((g) => ({ id: g.softwareId, name: g.name }));
 
@@ -1027,7 +1032,14 @@ export function RosterClient({
                               {/* Cancelar una inscripción hecha por error:
                                   `inscripciones.editar`, la misma del alta. */}
                               {canEnroll && (
-                                <div className="mt-3 flex justify-end border-t pt-3">
+                                <div className="mt-3 flex justify-end gap-2 border-t pt-3">
+                                  <WithdrawEnrollmentAction
+                                    enrollmentId={e.id}
+                                    onDone={() => {
+                                      setExpanded(null);
+                                      void refetch();
+                                    }}
+                                  />
                                   <CancelEnrollmentAction
                                     enrollmentId={e.id}
                                     onCancelled={() => {
@@ -1046,6 +1058,14 @@ export function RosterClient({
                 </TableBody>
               </Table>
             </div>
+
+            <WithdrawnSection
+              canEdit={canEnroll}
+              onChanged={() => void refetch()}
+              bajas={bajas.flatMap((b) =>
+                b.withdrawn ? [{ id: b.id, name: b.contact.name, withdrawn: b.withdrawn }] : []
+              )}
+            />
 
             {/* 007 — paginación: 20 filas por página. */}
             {totalPages > 1 && (

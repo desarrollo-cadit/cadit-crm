@@ -8,6 +8,8 @@ import { formatCalendarDay } from "@/lib/utils";
 import { formatMinorNumber } from "@/lib/money";
 import { EnrollLauncher } from "@/components/enrollments/enroll-launcher";
 import { CancelEnrollmentAction } from "@/components/enrollments/cancel-enrollment";
+import { WithdrawEnrollmentAction } from "@/components/enrollments/withdraw-enrollment";
+import { ReactivateEnrollmentButton } from "@/components/enrollments/withdrawn-section";
 import { AccessUntilLine, type EstadoDeAccesoDto } from "@/components/access/content-access";
 import {
   ContactPortalAccess,
@@ -17,6 +19,7 @@ import {
 
 type RecordCourse = {
   enrollmentId: string;
+  withdrawn?: { at: string; reason: string } | null;
   cohortId: string | null;
   cohortName: string;
   courseName: string;
@@ -246,6 +249,11 @@ export function StudentRecordClient({
             <p className="mt-1 text-xs text-muted-foreground">
               {c.courseName} · {fecha(c.startDate)} – {fecha(c.endDate)}
             </p>
+            {c.withdrawn && (
+              <p className="mt-1 text-xs text-danger" data-testid="record-baja">
+                Dado de baja el {fecha(c.withdrawn.at)} · {c.withdrawn.reason}
+              </p>
+            )}
 
             <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
               <span>
@@ -299,7 +307,24 @@ export function StudentRecordClient({
 
             {/* Cancelar una inscripción hecha por error (`inscripciones.editar`). */}
             {canEnroll && c.cohortId && (
-              <div className="mt-3 flex justify-end border-t pt-3">
+              <div className="mt-3 flex justify-end gap-2 border-t pt-3">
+                {c.withdrawn ? (
+                  <ReactivateEnrollmentButton
+                    enrollmentId={c.enrollmentId}
+                    onDone={() => {
+                      void refetch();
+                      void refetchAcceso();
+                    }}
+                  />
+                ) : (
+                  <WithdrawEnrollmentAction
+                    enrollmentId={c.enrollmentId}
+                    onDone={() => {
+                      void refetch();
+                      void refetchAcceso();
+                    }}
+                  />
+                )}
                 <CancelEnrollmentAction
                   enrollmentId={c.enrollmentId}
                   onCancelled={() => {

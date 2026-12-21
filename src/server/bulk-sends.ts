@@ -104,7 +104,8 @@ export function candidatesFromRoster(entries: readonly RosterEntryDto[]): BulkCa
     termsEmailSentAt: e.checklist.termsEmailSentAt ? new Date(e.checklist.termsEmailSentAt) : null,
     welcomeEmailSentAt: e.welcomeEmailSentAt ? new Date(e.welcomeEmailSentAt) : null,
     portalLink: e.portalAccess.granted ? { suspended: e.portalAccess.suspended } : null,
-    withdrawn: e.contact.archived,
+    // Contacto archivado o inscripción dada de baja: sin envíos masivos.
+    withdrawn: e.contact.archived || Boolean(e.withdrawn),
     // La misma "licencia asignada" que el roster pinta en verde: la de la
     // inscripción o la de alguno de sus módulos (especialización).
     licenseAssigned:

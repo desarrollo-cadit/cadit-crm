@@ -3,6 +3,7 @@ import { etapasSinCursarDeMadre } from "@/server/disciplinas";
 import { GRUPO_SIN_CERTIFICADO, grupoEmiteCertificado } from "@/lib/taller-config";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { cursadaTermino, fechaCorta, finDeEspecializacion } from "@/lib/certificado";
 import { fullName } from "@/lib/utils";
@@ -135,6 +136,7 @@ async function emitirCertificado(
       attendanceWaiverAt: schema.enrollment.attendanceWaiverAt,
       attendanceWaiverReason: schema.enrollment.attendanceWaiverReason,
       attendanceWaiverRevokedAt: schema.enrollment.attendanceWaiverRevokedAt,
+      withdrawnAt: schema.enrollment.withdrawnAt,
     })
     .from(schema.enrollment)
     .leftJoin(schema.cohort, eq(schema.enrollment.cohortId, schema.cohort.id))
@@ -154,6 +156,15 @@ async function emitirCertificado(
       status: 404,
       code: "not_found",
       message: "Inscripción no encontrada o sin grupo",
+    };
+  }
+  // Una baja no recibe certificado nuevo (los ya emitidos no se tocan).
+  if (enrollment.withdrawnAt) {
+    return {
+      ok: false,
+      status: 422,
+      code: "de_baja",
+      message: "La inscripción está dada de baja: reactivala para poder emitirle el certificado.",
     };
   }
   const dispensada = dispensaVigente(enrollment);
@@ -484,7 +495,9 @@ export async function emitirATodos(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        eq(schema.enrollment.cohortId, cohortId)
+        eq(schema.enrollment.cohortId, cohortId),
+        // No se emite certificado a quien se dio de baja del grupo.
+        inscripcionVigente()
       )
     )
     .orderBy(asc(schema.contact.firstName), asc(schema.contact.lastName));

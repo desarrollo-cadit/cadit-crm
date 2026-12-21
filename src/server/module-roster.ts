@@ -1,5 +1,6 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { fullName } from "@/lib/utils";
 import { estadoDeModulo, type ModuleState } from "@/lib/approval";
@@ -105,7 +106,9 @@ export async function rosterDeModulo(
         scoped(
           schema.enrollment.organizationId,
           organizationId,
-          eq(schema.enrollment.cohortId, cohortId)
+          eq(schema.enrollment.cohortId, cohortId),
+          // Una baja no figura en la planilla del módulo.
+          inscripcionVigente()
         )
       )
       .orderBy(asc(schema.contact.firstName)),

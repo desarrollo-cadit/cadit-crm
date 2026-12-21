@@ -725,7 +725,8 @@ describe("consulta general: completa, nunca pisa", () => {
     const columnas = [...bloque.matchAll(/^    (\w+): (?:text|timestamp|date|integer|bigint|boolean|numeric|jsonb)\(/gm)].map((m) => m[1]!);
     // Las que no son datos de la consulta: identidad, dueño, grupo, orden en el tablero y marcas de tiempo.
     // `billingEnrollmentId` (venta de empresa) es un vínculo entre inscripciones de un grupo, como `parentEnrollmentId`: una consulta general no tiene grupo.
-    const fuera = ["id", "organizationId", "contactId", "cohortId", "parentEnrollmentId", "billingEnrollmentId", "position", "createdAt", "updatedAt"];
+    // La baja (`withdrawn*`) es de una cursada a un grupo: la consulta general no tiene grupo, así que no puede estar de baja.
+    const fuera = ["id", "organizationId", "contactId", "cohortId", "parentEnrollmentId", "billingEnrollmentId", "position", "createdAt", "updatedAt", "withdrawnAt", "withdrawnBy", "withdrawnReason", "withdrawnDebt"];
     const propias = columnas.filter((c) => !fuera.includes(c));
     expect(propias.length).toBeGreaterThan(25);
     expect(Object.keys(consultaGeneralVacia()).sort()).toEqual(

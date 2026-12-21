@@ -90,7 +90,9 @@ async function miembrosActivos(db: Db, organizationId: string, cohortId: string)
         schema.enrollment.organizationId,
         organizationId,
         eq(schema.enrollment.cohortId, cohortId),
-        isNull(schema.contact.archivedAt)
+        isNull(schema.contact.archivedAt),
+        // Una baja no ocupa lugar en el grupo (ni licencia).
+        isNull(schema.enrollment.withdrawnAt)
       )
     );
   return rows
@@ -460,6 +462,7 @@ export async function sincronizarLicenciasDelGrupo(
       id: schema.enrollment.id,
       cohortId: schema.enrollment.cohortId,
       archivedAt: schema.contact.archivedAt,
+      withdrawnAt: schema.enrollment.withdrawnAt,
       hadOwnLicense: schema.enrollment.hadOwnLicense,
       parentHadOwnLicense: madre.hadOwnLicense,
       startDate: schema.cohort.startDate,
@@ -483,6 +486,7 @@ export async function sincronizarLicenciasDelGrupo(
     ...f,
     fueraDelGrupo: !cuentaParaLicenciasDelGrupo({
       archived: f.archivedAt !== null,
+      withdrawn: f.withdrawnAt !== null,
       hadOwnLicense: f.hadOwnLicense,
       parentHadOwnLicense: Boolean(f.parentHadOwnLicense),
     }),

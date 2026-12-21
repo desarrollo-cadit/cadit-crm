@@ -1,6 +1,7 @@
 import { asc, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { etiquetaDeModulo, modulosConOrdinal } from "@/lib/program-order";
 import { fechaEnReceso, recesosDeCohorte, type RangoDeReceso, type Receso } from "@/lib/recess";
@@ -852,7 +853,9 @@ export async function cohortAttendance(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        eq(schema.enrollment.cohortId, cohortId)
+        eq(schema.enrollment.cohortId, cohortId),
+        // Una baja no figura en la planilla (ni cuenta en los porcentajes).
+        inscripcionVigente()
       )
     )
     .orderBy(asc(schema.contact.firstName));

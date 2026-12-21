@@ -4,6 +4,7 @@ import { useEffect, useId, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/lib/notify";
+import { WithdrawEnrollmentDialog } from "@/components/enrollments/withdraw-enrollment";
 
 type Vista =
   | { deletable: true; motivo: string }
@@ -25,6 +26,7 @@ export function CancelEnrollmentAction({
   onCancelled: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [bajaAbierta, setBajaAbierta] = useState(false);
   const [vista, setVista] = useState<Vista | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -119,6 +121,19 @@ export function CancelEnrollmentAction({
               <Button autoFocus variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
                 {vista?.deletable ? "Volver" : "Cerrar"}
               </Button>
+              {/* Con historial no se borra, pero la persona sí puede dejar el
+                  grupo: la baja conserva todo y le corta el acceso. */}
+              {vista && !vista.deletable && vista.code === "inscripcion_con_historial" && (
+                <Button
+                  data-testid="cancel-enrollment-ofrecer-baja"
+                  onClick={() => {
+                    setOpen(false);
+                    setBajaAbierta(true);
+                  }}
+                >
+                  Dar de baja
+                </Button>
+              )}
               {vista?.deletable && !error && (
                 <Button variant="destructive" onClick={() => void confirmar()} loading={busy}>
                   {busy ? "Cancelando…" : "Sí, cancelar inscripción"}
@@ -127,6 +142,16 @@ export function CancelEnrollmentAction({
             </div>
           </div>
         </div>
+      )}
+      {bajaAbierta && (
+        <WithdrawEnrollmentDialog
+          enrollmentId={enrollmentId}
+          onClose={() => setBajaAbierta(false)}
+          onDone={() => {
+            setBajaAbierta(false);
+            onCancelled();
+          }}
+        />
       )}
     </>
   );

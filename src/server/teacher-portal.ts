@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
 import { cohorteNoEsDeTaller } from "@/server/workshop-scope";
 import { getDb, schema } from "@/lib/db";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import type { AttendanceStatus } from "@/server/attendance";
 import { listCohortClasses, type ClassRowDto, type CohortClassesDto } from "@/server/classes";
@@ -354,7 +355,9 @@ export async function listTeacherCohorts(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        inArray(schema.enrollment.cohortId, alcance)
+        inArray(schema.enrollment.cohortId, alcance),
+        // El cupo y los alumnos del profesor no incluyen a las bajas.
+        inscripcionVigente()
       )
     );
 
@@ -472,7 +475,9 @@ export async function teacherCohortDetail(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        eq(schema.enrollment.cohortId, cohortId)
+        eq(schema.enrollment.cohortId, cohortId),
+        // Una baja no figura en la lista del profesor.
+        inscripcionVigente()
       )
     )
     .orderBy(asc(schema.contact.firstName));

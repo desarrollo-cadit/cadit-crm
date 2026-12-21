@@ -6,6 +6,7 @@ import { inscripcionesNoDictadas } from "@/server/cursadas-no-dictadas";
 import { cursoNoEsTaller } from "@/server/workshop-scope";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { fullName } from "@/lib/utils";
 import type { Currency } from "@/lib/db/schema";
 import type { MedioDePago } from "@/lib/medios-de-pago";
@@ -158,6 +159,8 @@ async function scopedEnrollments(
         // Una inscripción sin grupo es un lead del pipeline, no una cursada:
         // no aparece en el portal ni se puede abrir por su id.
         isNotNull(schema.enrollment.cohortId),
+        // Una baja no ve la cursada: ni contenidos, ni grabaciones, ni entregas.
+        inscripcionVigente(),
         // 033 (FR-021) — Anotarse a un taller de Marketing no es cursar: no aparece en el portal.
         cursoNoEsTaller(schema.course.kind, schema.cohort.registrationStatus)
       )
@@ -1905,6 +1908,8 @@ export async function studentNavCourses(
           // Una inscripción sin cohorte es un lead del pipeline, no una
           // cursada: en el menú del alumno sería una fila sin destino.
           gte(schema.cohort.startDate, new Date(0)),
+          // Una baja no tiene la cursada en su menú.
+          inscripcionVigente(),
           // 033 (FR-021) — Un taller tampoco: no es una cursada.
           cursoNoEsTaller(schema.course.kind, schema.cohort.registrationStatus)
         )

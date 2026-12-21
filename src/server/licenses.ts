@@ -539,6 +539,30 @@ export async function unassignLicense(
 export type EnrollmentLicenseDto = LicenseDto & { softwareName: string; teamName: string };
 
 /**
+ * La baja de una inscripción (y de sus módulos): las licencias INDIVIDUALES
+ * asignadas vuelven al stock. Las del grupo las libera el sincronizador
+ * (`sincronizarLicenciasDelGrupo`), porque una baja ya no es del grupo.
+ */
+export async function liberarIndividualesDe(
+  organizationId: string,
+  enrollmentIds: readonly string[]
+): Promise<void> {
+  if (enrollmentIds.length === 0) return;
+  await getDb()
+    .update(schema.license)
+    .set({ assigned: false, assignedAt: null })
+    .where(
+      scoped(
+        schema.license.organizationId,
+        organizationId,
+        inArray(schema.license.enrollmentId, [...enrollmentIds]),
+        eq(schema.license.assigned, true),
+        eq(schema.license.source, "individual")
+      )
+    );
+}
+
+/**
  * 034 (FR-020) — Las licencias ASIGNADAS de una inscripción, con el nombre del
  * programa y (0089) el del equipo del que salen.
  */

@@ -1340,11 +1340,30 @@ export const enrollment = pgTable(
     accessUntilSetBy: text("access_until_set_by").references(() => user.id, {
       onDelete: "set null",
     }),
+    /**
+     * 0113 — BAJA: la persona dejó el grupo. NULL = vigente. No se borra nada
+     * (pagos, facturas, notas, certificados quedan); una baja se lee como
+     * acceso vencido (`estadoDeAcceso`) y la inscripción sale de las listas de
+     * cursada. Se deshace con la reactivación (limpia las tres + `withdrawn_debt`).
+     * La baja de una madre estampa lo mismo en sus módulos. Reglas en
+     * `src/lib/enrollment-withdraw.ts`.
+     */
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+    withdrawnBy: text("withdrawn_by").references(() => user.id, { onDelete: "set null" }),
+    withdrawnReason: text("withdrawn_reason"),
+    /**
+     * Qué se decidió con las cuotas pendientes: `cancelled` (se anularon: no
+     * hay deuda) o `kept` (siguen pendientes de cobro). NULL mientras no hay
+     * baja. Es lo que dice si la venta sin plan de una baja sigue siendo deuda.
+     */
+    withdrawnDebt: text("withdrawn_debt", { enum: ["cancelled", "kept"] }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [
     // Una inscripción por contacto y cohorte (cuando hay cohorte asignada).
+    // Una baja SIGUE ocupando su lugar: volver a anotar a la persona al mismo
+    // grupo es reactivar esa inscripción, no crear otra (conserva pagos y notas).
     uniqueIndex("enrollment_contact_cohort_uq")
       .on(t.contactId, t.cohortId)
       .where(sql`${t.cohortId} IS NOT NULL`),

@@ -792,6 +792,13 @@
       "when": 1796391547118,
       "tag": "0112_cobro_en_otra_moneda",
       "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1796391547119,
+      "tag": "0113_baja_de_inscripcion",
+      "breakpoints": true
     }
   ]
 }

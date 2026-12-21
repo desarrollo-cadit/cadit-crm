@@ -187,8 +187,10 @@ export function cuentaParaLicenciasDelGrupo(i: {
   archived: boolean;
   hadOwnLicense: boolean;
   parentHadOwnLicense: boolean;
+  /** Inscripción dada de baja (`withdrawn_at`): ya no es del grupo. */
+  withdrawn?: boolean;
 }): boolean {
-  return !i.archived && !i.hadOwnLicense && !i.parentHadOwnLicense;
+  return !i.archived && !i.withdrawn && !i.hadOwnLicense && !i.parentHadOwnLicense;
 }
 
 /**

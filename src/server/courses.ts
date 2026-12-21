@@ -6,6 +6,7 @@ import { autodeskIdSchema } from "@/lib/autodesk-id";
 import { getDb, schema, type DbOrTx } from "@/lib/db";
 import { CURRENCIES, type Currency } from "@/lib/db/schema";
 import { newId } from "@/lib/db/ids";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { slugify } from "@/lib/utils";
 import { computeCohortStatus } from "@/lib/cohort-status";
@@ -1497,7 +1498,12 @@ async function inscriptosActivosPorCohorte(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        and(inArray(schema.enrollment.cohortId, cohortIds), isNull(schema.contact.archivedAt))
+        and(
+          inArray(schema.enrollment.cohortId, cohortIds),
+          isNull(schema.contact.archivedAt),
+          // Una baja libera su lugar en el cupo.
+          inscripcionVigente()
+        )
       )
     )
     .groupBy(schema.enrollment.cohortId);

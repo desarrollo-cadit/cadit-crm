@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { deudaVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { montoDeLaVenta } from "@/lib/facturacion-regla";
 import {
@@ -164,7 +165,12 @@ export async function listarFacturacion(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        isNull(schema.enrollment.parentEnrollmentId)
+        isNull(schema.enrollment.parentEnrollmentId),
+        // Baja con las cuotas anuladas: no hay nada que facturar ni cobrar, y
+        // Cobros se arma desde esta misma lista. Con las cuotas pendientes sigue
+        // acá: es plata a cobrar (y a facturar). Sus pagos y facturas ya cargados
+        // no se tocan, solo la venta sale de la vista.
+        deudaVigente()
       )
     )
     .orderBy(asc(schema.cohort.startDate), asc(schema.contact.firstName), asc(schema.contact.lastName));

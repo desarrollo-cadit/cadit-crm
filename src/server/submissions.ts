@@ -2,6 +2,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { inscripcionVigente } from "@/lib/db/enrollment-baja";
 import { scoped } from "@/lib/db/tenant";
 import { classInstant } from "@/lib/schedule-time";
 import { admiteAtajo, leerPlantilla, plantillaDe } from "@/lib/grading-template";
@@ -394,7 +395,9 @@ export async function entregasDeCursada(
         and(
           eq(schema.enrollment.id, enrollmentId),
           // La cerradura: la inscripción tiene que ser de ESTA persona.
-          eq(schema.enrollment.contactId, contactId)
+          eq(schema.enrollment.contactId, contactId),
+          // Una baja no ve ni entrega: para ella la cursada no existe.
+          inscripcionVigente()
         )
       )
     )
@@ -599,7 +602,9 @@ export async function entregasDeCohorte(
       scoped(
         schema.enrollment.organizationId,
         organizationId,
-        eq(schema.enrollment.cohortId, cohortId)
+        eq(schema.enrollment.cohortId, cohortId),
+        // Las bajas no se corrigen ni cuentan en la grilla de entregas.
+        inscripcionVigente()
       )
     )
     .orderBy(asc(schema.contact.firstName));
@@ -769,7 +774,9 @@ export async function estudianteEntregar(
         organizationId,
         and(
           eq(schema.enrollment.contactId, contactId),
-          eq(schema.enrollment.cohortId, evaluacion.cohortId)
+          eq(schema.enrollment.cohortId, evaluacion.cohortId),
+          // Una baja no puede entregar.
+          inscripcionVigente()
         )
       )
     )
