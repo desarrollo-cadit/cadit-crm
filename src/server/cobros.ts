@@ -1,4 +1,4 @@
-import { eq, inArray, isNull } from "drizzle-orm";
+import { eq, inArray, isNull, like } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { validarCobroEnOtraMoneda } from "@/lib/cobro-moneda";
@@ -6,6 +6,7 @@ import type { Currency } from "@/lib/db/schema";
 import type { MedioDePago } from "@/lib/medios-de-pago";
 import {
   armarFilasDeCobro,
+  evaluarMontoDeCobro,
   ordenarCobros,
   repartirCobroTotal,
   type FilaDeCobro,
@@ -13,6 +14,7 @@ import {
 import { MENSAJE_CUBIERTA, estaCubierta } from "@/lib/venta-empresa";
 import {
   listInstallments,
+  listPayments,
   recordPayment,
   type BillingResult,
   type PaymentDto,
@@ -28,6 +30,9 @@ import { listarFacturacion } from "@/server/facturacion";
  * pactado − pagado). Lo único que se suma son dos columnas derivadas, el próximo
  * vencimiento y el último cobro, y la acción de cobrar el saldo completo.
  */
+
+/** Un `%` o `_` de la clave no es un comodín. */
+const escaparLike = (t: string) => t.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -107,6 +112,11 @@ export async function listarCobros(organizationId: string): Promise<FilaDeCobro[
 }
 
 export type CobroTotalInput = {
+  /**
+   * Cuánto se cobra, en centésimos de la moneda de la venta (lo ACREDITADO si se
+   * pagó en otra). Omitido o igual al saldo = cobro total; menor = parcial.
+   */
+  amount?: number | null;
   paidAt: Date;
   method: MedioDePago;
   receiptNumber?: string | null;
@@ -127,12 +137,17 @@ export type CobroTotalInput = {
     fxRate: number;
     fxRateDate: string | null;
     fxSource: string;
+    /** «Esto salda la deuda»: solo cuenta en un cobro parcial (el total siempre salda). */
+    saldar?: boolean;
   } | null;
 };
 
 /**
- * Registra el COBRO TOTAL de una venta: el saldo completo (pactado − pagado), de
- * una vez. Con plan de cuotas, un pago por cada cuota que falta (de la más
+ * Registra un COBRO de una venta. Sin `amount` (o igual al saldo) es el cobro
+ * TOTAL: el saldo completo (pactado − pagado), de una vez. Con `amount` menor al
+ * saldo es un cobro PARCIAL: se reparte igual (las cuotas pendientes de la más
+ * próxima a la última, la última tocada queda parcial; sin plan, a cuenta) pero
+ * solo por ese monto. Con plan de cuotas, un pago por cada cuota que falta (de la más
  * próxima a la última), para que el plan quede cerrado; sin plan, un pago a cuenta
  * por todo el saldo.
  *
@@ -163,6 +178,27 @@ export async function registrarCobroTotal(
     return { ok: false, status: 422, code: "no_amount", message: "La venta no tiene monto cargado: no hay nada que cobrar." };
   }
 
+  // Reintento con la misma clave (doble clic, red que se cortó): se devuelve lo ya
+  // registrado. Recalcular el reparto con el saldo nuevo podría cobrar otra cuota.
+  if (input.idempotencyKey) {
+    const previos = await db
+      .select({ id: schema.payment.id })
+      .from(schema.payment)
+      .where(
+        scoped(
+          schema.payment.organizationId,
+          organizationId,
+          eq(schema.payment.enrollmentId, enrollmentId),
+          like(schema.payment.idempotencyKey, `${escaparLike(input.idempotencyKey)}:%`)
+        )
+      );
+    if (previos.length > 0) {
+      const ids = new Set(previos.map((x) => x.id));
+      const creados = (await listPayments(organizationId, enrollmentId)).filter((x) => ids.has(x.id));
+      return { ok: true, data: { pagos: creados, cobrado: creados.reduce((t, x) => t + x.amount, 0) } };
+    }
+  }
+
   const pagos = await db
     .select({ amount: schema.payment.amount })
     .from(schema.payment)
@@ -180,16 +216,21 @@ export async function registrarCobroTotal(
     return { ok: false, status: 409, code: "ya_cobrada", message: "Esta venta ya está cobrada por completo." };
   }
 
+  const cobro = evaluarMontoDeCobro(saldo, input.amount);
+  if (!cobro.ok) return { ok: false, status: 422, code: cobro.code, message: cobro.message };
+  const monto = cobro.monto;
+
   // Se valida ANTES de escribir la primera parte: un error acá no deja nada a medias.
   if (input.foreign) {
-    const error = validarCobroEnOtraMoneda({ amount: saldo, currency: venta.currency }, input.foreign, {
-      saldar: true,
+    const error = validarCobroEnOtraMoneda({ amount: monto, currency: venta.currency }, input.foreign, {
+      // El total siempre salda; el parcial, solo si la persona lo marcó.
+      saldar: !cobro.parcial || input.foreign.saldar === true,
     });
     if (error) return { ok: false, status: 422, code: error.code, message: error.message };
   }
 
   const cuotas = (await listInstallments(organizationId, enrollmentId)).filter((c) => !c.canceledAt);
-  const partes = repartirCobroTotal(saldo, cuotas.map((c) => ({ id: c.id, number: c.number, balance: c.balance })));
+  const partes = repartirCobroTotal(monto, cuotas.map((c) => ({ id: c.id, number: c.number, balance: c.balance })));
 
   const creados: PaymentDto[] = [];
   let recibidoRestante = input.foreign?.receivedAmount ?? 0;
@@ -198,7 +239,7 @@ export async function registrarCobroTotal(
     const recibidoDeLaParte = input.foreign
       ? esUltima
         ? recibidoRestante
-        : Math.round((input.foreign.receivedAmount * parte.amount) / saldo)
+        : Math.round((input.foreign.receivedAmount * parte.amount) / monto)
       : 0;
     recibidoRestante -= recibidoDeLaParte;
     const r = await recordPayment(organizationId, enrollmentId, {

@@ -273,7 +273,7 @@ export const CATALOGO = [
     "Una fila por venta con lo pactado, lo cobrado y el saldo; filtros por estado y grupo; próximo vencimiento y último cobro."),
   v("cobros-cobrar-saldo", "Administración", "Cobrar el saldo de una venta", "staff", ["cobranza.registrar"],
     ["/cobros"],
-    "Registrar el cobro completo de una vez: cierra las cuotas que faltan, con medio, banco y recibo."),
+    "Cobrar el saldo completo de una vez (cierra las cuotas que faltan) o un monto parcial y el resto después, con medio, banco y recibo."),
   v("grupo-costos", "Administración", "Costos de un grupo: cobrado contra costos", "staff", ["costos.ver"],
     ["/cohorts/[id]"],
     "La pestaña Costos de un grupo: costos del grupo (profesor, material, plataformas…) comparados con lo cobrado, con el resultado por moneda."),

@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const selectQueue: unknown[][] = [];
 const recordPayment = vi.fn();
 const listInstallments = vi.fn();
+const listPayments = vi.fn();
 
 function thenableChain(rows: unknown[]) {
   const chain: Record<string, unknown> = {};
@@ -25,6 +26,7 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/server/billing", () => ({
   recordPayment: (...a: unknown[]) => recordPayment(...a),
   listInstallments: (...a: unknown[]) => listInstallments(...a),
+  listPayments: (...a: unknown[]) => listPayments(...a),
 }));
 vi.mock("@/server/facturacion", () => ({ listarFacturacion: vi.fn() }));
 
@@ -40,6 +42,7 @@ beforeEach(() => {
   selectQueue.length = 0;
   recordPayment.mockReset();
   listInstallments.mockReset();
+  listPayments.mockReset();
   recordPayment.mockImplementation(async (_o: string, _e: string, i: { amount: number }) => ({
     ok: true,
     data: { id: `pay_${i.amount}`, amount: i.amount },
@@ -84,6 +87,7 @@ describe("registrarCobroTotal", () => {
 
   it("cada parte lleva una clave derivada de la del intento (el doble clic no cobra dos veces)", async () => {
     venta();
+    selectQueue.splice(1, 0, []); // sin pagos previos con esa clave
     listInstallments.mockResolvedValue([cuota(1, 45_000), cuota(2, 45_000)]);
     const { registrarCobroTotal } = await import("@/server/cobros");
     await registrarCobroTotal("org_1", "enr_1", { ...INPUT, idempotencyKey: "clave" });
@@ -125,5 +129,102 @@ describe("registrarCobroTotal", () => {
       .mockResolvedValueOnce({ ok: false, status: 422, code: "invalid_installment", message: "x" });
     const { registrarCobroTotal } = await import("@/server/cobros");
     await expect(registrarCobroTotal("org_1", "enr_1", INPUT)).rejects.toThrow(/cobro total/);
+  });
+
+  describe("cobro PARCIAL (monto menor al saldo)", () => {
+    it("aplica el monto a las cuotas pendientes desde la más próxima; la última tocada queda parcial", async () => {
+      venta();
+      listInstallments.mockResolvedValue([cuota(1, 30_000), cuota(2, 30_000), cuota(3, 30_000)]);
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      const r = await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount: 45_000 });
+      expect(recordPayment.mock.calls.map((c) => [c[2].installmentId, c[2].amount])).toEqual([
+        ["i1", 30_000],
+        ["i2", 15_000],
+      ]);
+      expect(r.ok && r.data.cobrado).toBe(45_000);
+    });
+
+    it("sin plan de cuotas es un pago a cuenta por el monto", async () => {
+      venta();
+      listInstallments.mockResolvedValue([]);
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount: 12_345 });
+      expect(recordPayment.mock.calls.map((c) => [c[2].installmentId, c[2].amount])).toEqual([[null, 12_345]]);
+    });
+
+    it("un monto igual al saldo se comporta como el cobro total de siempre", async () => {
+      venta({}, [30_000]);
+      listInstallments.mockResolvedValue([cuota(1, 0), cuota(2, 30_000), cuota(3, 30_000)]);
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount: 60_000 });
+      expect(recordPayment.mock.calls.map((c) => [c[2].installmentId, c[2].amount])).toEqual([
+        ["i2", 30_000],
+        ["i3", 30_000],
+      ]);
+    });
+
+    it("rechaza más que el saldo, cero y no finitos, sin registrar nada", async () => {
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      for (const [amount, code] of [
+        [90_001, "monto_mayor_al_saldo"],
+        [0, "invalid_amount"],
+        [-5, "invalid_amount"],
+        [Number.NaN, "invalid_amount"],
+        [Number.POSITIVE_INFINITY, "invalid_amount"],
+      ] as const) {
+        venta();
+        listInstallments.mockResolvedValue([]);
+        expect(await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount })).toMatchObject({ ok: false, status: 422, code });
+      }
+      expect(recordPayment).not.toHaveBeenCalled();
+    });
+
+    it("el saldo cuenta lo ya pagado: tras un parcial, un monto mayor al saldo nuevo se rechaza", async () => {
+      venta({}, [60_000]);
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      expect(await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount: 30_001 })).toMatchObject({
+        ok: false,
+        code: "monto_mayor_al_saldo",
+      });
+    });
+
+    it("en otra moneda: lo recibido se reparte en proporción a lo acreditado (suma exacta) y se valida contra el monto, no el saldo", async () => {
+      venta();
+      listInstallments.mockResolvedValue([cuota(1, 30_000), cuota(2, 30_000), cuota(3, 30_000)]);
+      const foreign = { receivedCurrency: "USD" as const, receivedAmount: 1_600_000, fxRate: 40, fxRateDate: "2026-12-03", fxSource: "bcu" };
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      const r = await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount: 40_000, foreign });
+      expect(r.ok).toBe(true);
+      const partes = recordPayment.mock.calls.map((c) => c[2]);
+      expect(partes.map((p) => p.amount)).toEqual([30_000, 10_000]);
+      expect(partes.reduce((s, p) => s + (p.foreign?.receivedAmount ?? 0), 0)).toBe(1_600_000);
+    });
+
+    it("en otra moneda, si lo acreditado no sale de lo recibido (sin saldar) → 422 y no registra", async () => {
+      venta();
+      listInstallments.mockResolvedValue([]);
+      const foreign = { receivedCurrency: "USD" as const, receivedAmount: 1_000, fxRate: 40, fxRateDate: null, fxSource: "bcu" };
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      const r = await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount: 50_000, foreign });
+      expect(r).toMatchObject({ ok: false, status: 422, code: "cotizacion_no_coincide" });
+      expect(recordPayment).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("reintento con la misma clave", () => {
+    it("devuelve lo ya registrado y no recalcula el reparto (no cobra de más)", async () => {
+      venta();
+      selectQueue.splice(1, 0, [{ id: "pay_a" }, { id: "pay_b" }]);
+      listPayments.mockResolvedValue([
+        { id: "pay_a", amount: 30_000 },
+        { id: "pay_x", amount: 1 },
+        { id: "pay_b", amount: 10_000 },
+      ]);
+      const { registrarCobroTotal } = await import("@/server/cobros");
+      const r = await registrarCobroTotal("org_1", "enr_1", { ...INPUT, amount: 40_000, idempotencyKey: "k" });
+      expect(recordPayment).not.toHaveBeenCalled();
+      expect(r.ok && r.data.cobrado).toBe(40_000);
+      expect(r.ok && r.data.pagos.map((x) => x.id)).toEqual(["pay_a", "pay_b"]);
+    });
   });
 });

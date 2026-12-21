@@ -47,12 +47,10 @@ describe("payment methods", () => {
     ]) {
       expect(leer(...ruta), ruta.join("/")).toContain("z.enum(MEDIOS_DE_PAGO_ELEGIBLES)");
     }
-    for (const ruta of [
-      ["src", "app", "api", "enrollments", "[id]", "payments", "total", "route.ts"],
-      ["src", "app", "api", "enrollments", "[id]", "invoice", "route.ts"],
-    ]) {
-      expect(leer(...ruta), ruta.join("/")).toContain("cobroContadoSchema");
-    }
+    expect(leer("src", "app", "api", "enrollments", "[id]", "invoice", "route.ts")).toContain("cobroContadoSchema");
+    // El cobro de Cobros (total o parcial) extiende el cuerpo de contado: mismos medios.
+    expect(leer("src", "app", "api", "enrollments", "[id]", "payments", "total", "route.ts")).toContain("cobroSchema");
+    expect(leer("src", "lib", "cobro-moneda-schema.ts")).toContain("cobroContadoSchema.extend(");
   });
 
   it("filters the cash book and the collections by method", () => {

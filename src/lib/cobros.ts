@@ -183,3 +183,24 @@ export function repartirCobroTotal(
   if (resto > 0) partes.push({ installmentId: null, amount: resto });
   return partes;
 }
+
+export type EvaluacionDeCobro =
+  | { ok: true; monto: number; parcial: boolean; queda: number }
+  | { ok: false; code: "invalid_amount" | "monto_mayor_al_saldo"; message: string };
+
+/**
+ * ¿Qué se cobra? Sin monto (o igual al saldo) es el cobro TOTAL; con un monto
+ * menor es un cobro PARCIAL y queda el resto. Todo en centésimos enteros: un
+ * monto con fracción, cero, negativo o no finito no es un cobro, y uno mayor al
+ * saldo dejaría la venta con saldo negativo.
+ */
+export function evaluarMontoDeCobro(saldo: number, amount: number | null | undefined): EvaluacionDeCobro {
+  const monto = amount ?? saldo;
+  if (!Number.isSafeInteger(monto) || monto <= 0) {
+    return { ok: false, code: "invalid_amount", message: "El monto debe ser mayor a cero." };
+  }
+  if (monto > saldo) {
+    return { ok: false, code: "monto_mayor_al_saldo", message: "El monto es mayor al saldo de la venta." };
+  }
+  return { ok: true, monto, parcial: monto < saldo, queda: saldo - monto };
+}

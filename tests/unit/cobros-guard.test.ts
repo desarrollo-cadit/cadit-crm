@@ -27,6 +27,21 @@ describe("quién ve y quién cobra", () => {
     expect(client).toMatch(/puedeRegistrar && f\.saldo > 0/);
   });
 
+  it("el cobro unificado valida el cuerpo con un esquema que admite un monto opcional", () => {
+    expect(leer("src/app/api/enrollments/[id]/payments/total/route.ts")).toMatch(/cobroSchema/);
+    expect(leer("src/lib/cobro-moneda-schema.ts")).toMatch(/amount: positiveMinorAmount\.nullable\(\)\.optional\(\)/);
+  });
+
+  it("la fila abre el diálogo unificado: monto precargado con el saldo, MontoDeCobro, confirmación distinta si es parcial", () => {
+    const client = sinComentarios(leer("src/components/cobros/cobros-client.tsx"));
+    expect(client).toMatch(/<CobroDialog/);
+    expect(client).not.toMatch(/CobroTotalDialog|Cobrar el saldo/);
+    expect(client).toMatch(/<MontoDeCobro/);
+    expect(client).toMatch(/amount: fila\.saldo/);
+    expect(client).toMatch(/Registrar cobro parcial/);
+    expect(client).toMatch(/const \[idempotencyKey\] = useState/);
+  });
+
   it("el menú lo muestra con la misma capacidad", () => {
     const item = DESTINOS_MENU.find((d) => d.href === "/cobros");
     expect(item, "falta /cobros en el menú").toBeDefined();

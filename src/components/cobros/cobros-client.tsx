@@ -25,7 +25,8 @@ import { Modal, useDirty } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { filtrarCobros, totalesDeCobros, type EstadoDeCobro, type FilaDeCobro, type FiltroDeEstado } from "@/lib/cobros";
+import { MontoDeCobro, type ValorDeCobro } from "@/components/cobros/monto-de-cobro";
+import { evaluarMontoDeCobro, filtrarCobros, totalesDeCobros, type EstadoDeCobro, type FilaDeCobro, type FiltroDeEstado } from "@/lib/cobros";
 import { formatAmount } from "@/lib/money";
 import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO, MEDIOS_DE_PAGO_ELEGIBLES, etiquetaDeMedio } from "@/lib/medios-de-pago";
 import { notify } from "@/lib/notify";
@@ -36,8 +37,8 @@ import { formatearDiaCorto } from "@/lib/objetivo-facturacion";
  * cobrar es que la plata entró. Una fila por venta (la de una empresa es una),
  * con lo pactado, lo cobrado, el saldo, el estado, el próximo vencimiento y el
  * último cobro. Los pagos y las cuotas se ven y se corrigen en el mismo panel de
- * Facturación (`BillingPanel`); acá se suma «Cobrar el saldo», que cierra de una
- * vez las cuotas que faltan.
+ * Facturación (`BillingPanel`); acá se suma «Cobrar», que registra el saldo
+ * completo o un monto parcial y deja el resto para después.
  */
 
 const dinero = (n: number, c: string) => formatAmount(n, c);
@@ -46,7 +47,7 @@ const ESTADO: Record<EstadoDeCobro, { texto: string; variante: "success" | "warn
   pagada: { texto: "Pagada", variante: "success" },
   parcial: { texto: "Parcial", variante: "warning" },
   vencida: { texto: "Vencida", variante: "destructive" },
-  pendiente: { texto: "Sin cobrar", variante: "secondary" },
+  pendiente: { texto: "Sin cobrar", variante: "destructive" },
 };
 
 const FILTRO_DE_ESTADO: { clave: FiltroDeEstado; etiqueta: string }[] = [
@@ -350,7 +351,7 @@ export function CobrosClient({
                             <div className="flex flex-col items-end gap-1">
                               {puedeRegistrar && f.saldo > 0 && (
                                 <Button size="sm" onClick={() => setCobrando(f)}>
-                                  Cobrar el saldo
+                                  Cobrar
                                 </Button>
                               )}
                               <button
@@ -396,7 +397,7 @@ export function CobrosClient({
       )}
 
       {cobrando && (
-        <CobroTotalDialog
+        <CobroDialog
           fila={cobrando}
           onClose={() => setCobrando(null)}
           onSaved={() => {
@@ -410,30 +411,41 @@ export function CobrosClient({
 }
 
 /**
- * Cobra el SALDO COMPLETO de la venta de una vez. Con plan de cuotas cierra las que
- * faltan (de la más próxima a la última); sin plan, queda como un pago a cuenta por
- * todo el saldo. Una clave por intento: un doble clic no cobra dos veces.
+ * Cobra una venta: el saldo completo (el monto viene precargado, así que cobrar
+ * todo es un clic y confirmar) o un monto menor, y después el resto. Con plan de
+ * cuotas se aplica a las pendientes de la más próxima a la última (la última
+ * tocada queda parcial); sin plan, queda como un pago a cuenta. El monto, la otra
+ * moneda y «saldar» son los mismos que en los demás cobros (`MontoDeCobro`). Una
+ * clave por intento: un doble clic no cobra dos veces.
  */
-function CobroTotalDialog({ fila, onClose, onSaved }: { fila: FilaDeCobro; onClose: () => void; onSaved: () => void }) {
+function CobroDialog({ fila, onClose, onSaved }: { fila: FilaDeCobro; onClose: () => void; onSaved: () => void }) {
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
+  const [valor, setValor] = useState<ValorDeCobro>({ amount: fila.saldo, foreign: null, saldar: false });
   const [method, setMethod] = useState("transferencia");
   const [bank, setBank] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
   const [saving, setSaving] = useState(false);
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const dirty = useDirty({ paidAt, method, bank, receiptNumber });
+  const dirty = useDirty({ paidAt, monto: valor.amount, method, bank, receiptNumber });
+
+  const evaluacion = valor.amount === null ? null : evaluarMontoDeCobro(fila.saldo, valor.amount);
+  const parcial = evaluacion?.ok === true && evaluacion.parcial;
 
   async function enviar() {
+    if (!evaluacion?.ok) return;
     setSaving(true);
     const res = await fetch(`/api/enrollments/${fila.ventaId}/payments/total`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
+        // Sin monto = el saldo completo, igual que siempre.
+        ...(evaluacion.parcial ? { amount: evaluacion.monto } : {}),
         paidAt,
         method,
         bank: bank.trim() || null,
         receiptNumber: receiptNumber.trim() || null,
         idempotencyKey,
+        foreign: valor.foreign ? { ...valor.foreign, saldar: valor.saldar } : null,
       }),
     }).catch(() => null);
     setSaving(false);
@@ -442,24 +454,24 @@ function CobroTotalDialog({ fila, onClose, onSaved }: { fila: FilaDeCobro; onClo
       notify.error(body?.error?.message ?? "No se pudo registrar el cobro.");
       return;
     }
-    notify.success("Cobro registrado.");
+    notify.success(evaluacion.parcial ? "Cobro parcial registrado." : "Cobro registrado.");
     onSaved();
   }
 
   return (
-    <Modal onClose={onClose} dirty={dirty} busy={saving} labelledBy="cobro-total-title" className="max-w-sm">
-      <h3 id="cobro-total-title" className="mb-1 font-semibold">
-        Cobrar el saldo
+    <Modal onClose={onClose} dirty={dirty} busy={saving} labelledBy="cobro-title" className="max-w-md">
+      <h3 id="cobro-title" className="mb-1 font-semibold">
+        Cobrar
       </h3>
       <p className="mb-1 text-sm">
         <span className="font-medium">{fila.quien}</span> · {fila.cohorte ? `${fila.curso} — ${fila.cohorte}` : fila.curso}
       </p>
       <p className="mb-4 text-xs text-muted-foreground">
-        Se registra el cobro de <strong className="text-foreground">{dinero(fila.saldo, fila.currency)}</strong>, que corresponde al
-        saldo completo de la venta.
+        Saldo de la venta: <strong className="text-foreground">{dinero(fila.saldo, fila.currency)}</strong>. Podés cobrarlo
+        completo o un monto menor y cobrar el resto después.
         {fila.cuotas.total > 0
-          ? " Se aplica a las cuotas pendientes, desde la más próxima hasta la última, y el plan de cuotas queda cerrado."
-          : " Como la venta no tiene plan de cuotas, se registra como un pago a cuenta por el saldo total."}
+          ? " Se aplica a las cuotas pendientes, desde la más próxima hasta la última."
+          : " Como la venta no tiene plan de cuotas, se registra como un pago a cuenta."}
       </p>
 
       <div className="space-y-3">
@@ -467,6 +479,35 @@ function CobroTotalDialog({ fila, onClose, onSaved }: { fila: FilaDeCobro; onClo
           <Label htmlFor="ct-fecha">Fecha del cobro</Label>
           <Input id="ct-fecha" type="date" value={paidAt} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPaidAt(e.target.value)} />
         </div>
+
+        <MontoDeCobro
+          idBase="ct"
+          acreditada={fila.currency}
+          saldo={fila.saldo}
+          fecha={paidAt}
+          valor={valor}
+          onChange={setValor}
+        />
+        {!valor.foreign && (
+          <p className="text-sm" aria-live="polite">
+            {evaluacion === null ? (
+              <span className="text-muted-foreground">Escribí el monto a cobrar.</span>
+            ) : evaluacion.ok ? (
+              evaluacion.queda === 0 ? (
+                <span className="text-primary">Queda saldado</span>
+              ) : (
+                <>
+                  Queda <strong>{dinero(evaluacion.queda, fila.currency)}</strong>
+                </>
+              )
+            ) : evaluacion.code === "monto_mayor_al_saldo" ? (
+              <span className="text-destructive">El monto supera el saldo ({dinero(fila.saldo, fila.currency)}).</span>
+            ) : (
+              <span className="text-destructive">El monto debe ser mayor a cero.</span>
+            )}
+          </p>
+        )}
+
         <div className="space-y-1.5">
           <Label htmlFor="ct-medio">Medio</Label>
           <Select id="ct-medio" value={method} onChange={(e) => setMethod(e.target.value)}>
@@ -491,8 +532,8 @@ function CobroTotalDialog({ fila, onClose, onSaved }: { fila: FilaDeCobro; onClo
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
-        <Button disabled={saving || !paidAt} onClick={() => void enviar()}>
-          {saving ? "Registrando…" : "Registrar el cobro"}
+        <Button disabled={saving || !paidAt || !evaluacion?.ok} onClick={() => void enviar()}>
+          {saving ? "Registrando…" : parcial ? "Registrar cobro parcial" : "Registrar el cobro"}
         </Button>
       </div>
     </Modal>

@@ -34,5 +34,13 @@ export const cobroContadoSchema = z.object({
   foreign: cobroEnOtraMonedaSchema.nullable().optional(),
 });
 
+/**
+ * El cobro de la pantalla Cobros: el saldo completo (sin `amount`) o un monto
+ * parcial, en centésimos de la moneda de la venta (lo ACREDITADO si pagó en otra).
+ */
+export const cobroSchema = cobroContadoSchema.extend({
+  amount: positiveMinorAmount.nullable().optional(),
+});
+
 export type CobroEnOtraMonedaBody = z.infer<typeof cobroEnOtraMonedaSchema>;
 export type CobroContadoBody = z.infer<typeof cobroContadoSchema>;

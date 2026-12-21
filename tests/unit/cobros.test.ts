@@ -5,6 +5,7 @@ import {
   filtrarCobros,
   ordenarCobros,
   repartirCobroTotal,
+  evaluarMontoDeCobro,
   totalesDeCobros,
   type FilaDeCobro,
 } from "@/lib/cobros";
@@ -189,5 +190,31 @@ describe("repartirCobroTotal — el cobro total cierra las cuotas que faltan", (
   it("la suma de lo repartido es exactamente el saldo", () => {
     const partes = repartirCobroTotal(77_777, [c(1, 33_333), c(2, 33_333), c(3, 33_334)]);
     expect(partes.reduce((s, p) => s + p.amount, 0)).toBe(77_777);
+  });
+});
+
+describe("evaluarMontoDeCobro — total o parcial, nunca más que el saldo", () => {
+  it("sin monto es el cobro total del saldo", () => {
+    expect(evaluarMontoDeCobro(90_000, undefined)).toEqual({ ok: true, monto: 90_000, parcial: false, queda: 0 });
+    expect(evaluarMontoDeCobro(90_000, null)).toEqual({ ok: true, monto: 90_000, parcial: false, queda: 0 });
+  });
+
+  it("un monto igual al saldo es total", () => {
+    expect(evaluarMontoDeCobro(90_000, 90_000)).toMatchObject({ ok: true, parcial: false, queda: 0 });
+    expect(evaluarMontoDeCobro(1, 1)).toMatchObject({ ok: true, parcial: false, queda: 0 });
+  });
+
+  it("un monto menor es parcial y dice cuánto queda (centésimos enteros)", () => {
+    expect(evaluarMontoDeCobro(90_001, 30_000)).toEqual({ ok: true, monto: 30_000, parcial: true, queda: 60_001 });
+  });
+
+  it("rechaza cero, negativos, no finitos y fracciones de centésimo", () => {
+    for (const x of [0, -1, Number.NaN, Number.POSITIVE_INFINITY, 10.5]) {
+      expect(evaluarMontoDeCobro(90_000, x)).toMatchObject({ ok: false, code: "invalid_amount" });
+    }
+  });
+
+  it("rechaza más que el saldo (nunca queda un saldo negativo)", () => {
+    expect(evaluarMontoDeCobro(90_000, 90_001)).toMatchObject({ ok: false, code: "monto_mayor_al_saldo" });
   });
 });

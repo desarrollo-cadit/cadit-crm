@@ -1,17 +1,18 @@
 import { apiError, parseBody, requireCapability } from "@/lib/api";
-import { cobroContadoSchema } from "@/lib/cobro-moneda-schema";
+import { cobroSchema } from "@/lib/cobro-moneda-schema";
 import { registrarCobroTotal } from "@/server/cobros";
 
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-const bodySchema = cobroContadoSchema;
+const bodySchema = cobroSchema;
 
 /**
- * 2026-12-03 — Registra el COBRO TOTAL de una venta: el saldo completo de una
- * vez, cerrando las cuotas que faltan. `cobranza.registrar`, la misma que un pago
- * suelto (`POST /api/enrollments/[id]/payments`): cobrar todo no es otra tarea.
+ * 2026-12-03 — Registra un COBRO de una venta desde Cobros: el saldo completo
+ * (sin `amount`, cierra las cuotas que faltan) o un monto parcial (`amount`,
+ * se aplica desde la cuota más próxima). `cobranza.registrar`, la misma que un
+ * pago suelto (`POST /api/enrollments/[id]/payments`): cobrar no es otra tarea.
  */
 export const POST = requireCapability("cobranza.registrar", async (session, req: Request, ctx: Params) => {
   const { id } = await ctx.params;
