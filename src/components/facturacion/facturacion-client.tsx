@@ -7,6 +7,7 @@ import { imprimirListado } from "@/lib/listado-imprimible";
 import { listadoDeFacturacion } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
 import { BillingNotes } from "@/components/cohorts/billing-notes";
+import { CreditNotes } from "@/components/cohorts/credit-notes";
 import { CobroContadoDialog, type CobroDeContado } from "@/components/cobros/cobro-contado-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -772,6 +773,14 @@ export function FacturacionClient({
               <div className="mt-3">
                 <BillingNotes enrollmentId={f.enrollmentId} puedeEscribir={puedeNotas} />
               </div>
+              <div className="mt-3">
+                <CreditNotes
+                  enrollmentId={f.enrollmentId}
+                  tieneFactura={(f.invoiceNumber ?? "").trim() !== ""}
+                  puedeEmitir={puedeFacturar}
+                  onChanged={refrescarCobro}
+                />
+              </div>
             </TableCell>
           </TableRow>
         )}
@@ -1236,6 +1245,14 @@ export function FacturacionClient({
                             />
                             <div className="mt-3">
                               <BillingNotes enrollmentId={b.venta.titularId} puedeEscribir={puedeNotas} />
+                            </div>
+                            <div className="mt-3">
+                              <CreditNotes
+                                enrollmentId={b.venta.titularId}
+                                tieneFactura={b.filas.some((x) => x.enrollmentId === b.venta!.titularId && (x.invoiceNumber ?? "").trim() !== "")}
+                                puedeEmitir={puedeFacturar}
+                                onChanged={refrescarCobro}
+                              />
                             </div>
                           </TableCell>
                         </TableRow>

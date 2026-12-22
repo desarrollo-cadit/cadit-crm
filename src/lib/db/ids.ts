@@ -88,6 +88,10 @@ const prefixes = {
   cohortCost: "ccs",
   // 2026-12-22 — notas de cobranza de una venta (con fecha de promesa opcional).
   billingNote: "bnt",
+  // 2026-12-22 — nota de crédito (anula una factura).
+  creditNote: "ncr",
+  // 2026-12-22 — seña de un cliente (plata que entra antes de la venta).
+  customerDeposit: "sen",
   // 2026-10-07 — el registro de actividad (hoy: ingresos al portal).
   activityLog: "act",
   // 029 — agente por áreas: configuración, caso derivado y cada correo del caso.

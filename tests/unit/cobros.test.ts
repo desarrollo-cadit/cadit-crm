@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   armarFilasDeCobro,
+  cobrosCsv,
+  esACuenta,
   estadoDeCobro,
   filtrarCobros,
   ordenarCobros,
+  ordenarPorClave,
   repartirCobroTotal,
   evaluarMontoDeCobro,
   totalesDeCobros,
@@ -216,5 +219,80 @@ describe("evaluarMontoDeCobro — total o parcial, nunca más que el saldo", () 
 
   it("rechaza más que el saldo (nunca queda un saldo negativo)", () => {
     expect(evaluarMontoDeCobro(90_000, 90_001)).toMatchObject({ ok: false, code: "monto_mayor_al_saldo" });
+  });
+});
+
+/** 2026-12-22 — filtros por fecha, factura y «a cuenta», orden elegido y export. */
+describe("Cobros: filtros nuevos, orden elegido y CSV", () => {
+  const base = (over: Partial<FilaDeCobro>): FilaDeCobro => ({
+    ...armarFilasDeCobro([fila()])[0]!,
+    ...over,
+  });
+  const sinFiltros = { busqueda: "", estado: "todos" as const, cohortId: "" };
+
+  it("«a cuenta» = algo cobrado y algo por cobrar", () => {
+    expect(esACuenta({ pagado: 40_000, saldo: 60_000 })).toBe(true);
+    expect(esACuenta({ pagado: 0, saldo: 100_000 })).toBe(false);
+    expect(esACuenta({ pagado: 100_000, saldo: 0 })).toBe(false);
+    const filas = [
+      base({ ventaId: "a", pagado: 40_000, saldo: 60_000, estado: "vencida" }),
+      base({ ventaId: "b", pagado: 0 }),
+    ];
+    expect(filtrarCobros(filas, { ...sinFiltros, estado: "a_cuenta" }).map((f) => f.ventaId)).toEqual(["a"]);
+  });
+
+  it("filtra con o sin factura", () => {
+    const filas = [base({ ventaId: "a", facturada: true }), base({ ventaId: "b", facturada: false })];
+    expect(filtrarCobros(filas, { ...sinFiltros, factura: "con" }).map((f) => f.ventaId)).toEqual(["a"]);
+    expect(filtrarCobros(filas, { ...sinFiltros, factura: "sin" }).map((f) => f.ventaId)).toEqual(["b"]);
+  });
+
+  it("filtra por fecha de factura (sin fecha queda fuera si hay rango)", () => {
+    const filas = [
+      base({ ventaId: "a", facturada: true, fechaFactura: "2026-11-10" }),
+      base({ ventaId: "b", facturada: true, fechaFactura: null }),
+      base({ ventaId: "c", facturada: true, fechaFactura: "2026-12-20" }),
+    ];
+    const r = filtrarCobros(filas, { ...sinFiltros, facturaDesde: "2026-11-01", facturaHasta: "2026-11-30" });
+    expect(r.map((f) => f.ventaId)).toEqual(["a"]);
+  });
+
+  it("filtra por fecha de pago: alcanza con un cobro dentro del rango", () => {
+    const filas = [
+      base({ ventaId: "a", fechasDePago: ["2026-10-01", "2026-11-15"] }),
+      base({ ventaId: "b", fechasDePago: ["2026-10-01"] }),
+      base({ ventaId: "c", fechasDePago: [] }),
+    ];
+    const r = filtrarCobros(filas, { ...sinFiltros, pagoDesde: "2026-11-01", pagoHasta: "2026-11-30" });
+    expect(r.map((f) => f.ventaId)).toEqual(["a"]);
+  });
+
+  const cobrada = (ventaId: string, fecha: string | null, pactado: number) =>
+    base({
+      ventaId,
+      pactado,
+      ultimoCobro: fecha ? { fecha, medio: "efectivo", banco: null } : null,
+    });
+
+  it("ordena por mes de cobro en los dos sentidos; sin cobros siempre al final", () => {
+    const filas = [cobrada("nov", "2026-11-20", 1), cobrada("sin", null, 1), cobrada("oct", "2026-10-05", 1), cobrada("dic", "2026-12-01", 1)];
+    expect(ordenarPorClave(filas, "mes_de_cobro", "asc").map((f) => f.ventaId)).toEqual(["oct", "nov", "dic", "sin"]);
+    expect(ordenarPorClave(filas, "mes_de_cobro", "desc").map((f) => f.ventaId)).toEqual(["dic", "nov", "oct", "sin"]);
+  });
+
+  it("ordena por monto en los dos sentidos y no muta la entrada", () => {
+    const filas = [cobrada("b", null, 200), cobrada("a", null, 100), cobrada("c", null, 300)];
+    expect(ordenarPorClave(filas, "monto", "asc").map((f) => f.ventaId)).toEqual(["a", "b", "c"]);
+    expect(ordenarPorClave(filas, "monto", "desc").map((f) => f.ventaId)).toEqual(["c", "b", "a"]);
+    expect(filas.map((f) => f.ventaId)).toEqual(["b", "a", "c"]);
+  });
+
+  it("el CSV lleva montos con decimales y protege las fórmulas", () => {
+    const csv = cobrosCsv([base({ quien: "=HYPERLINK(1)", pactado: 123_456, pagado: 100, saldo: 123_356 })]);
+    const [encabezado, linea] = csv.split("\r\n");
+    expect(encabezado).toContain("Quién paga");
+    expect(linea).toContain("\x27=HYPERLINK(1)");
+    expect(linea).toContain("1234.56");
+    expect(linea).not.toContain("123456");
   });
 });

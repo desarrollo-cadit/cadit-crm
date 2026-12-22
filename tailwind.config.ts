@@ -83,20 +83,24 @@ const config: Config = {
         "voice-client": "var(--voice-client)",
         "on-accent": "var(--on-accent)",
         "on-state": "var(--on-state)",
+        "on-solid": "var(--on-solid)",
         success: {
           DEFAULT: "var(--success)",
           soft: "var(--success-soft)",
           border: "var(--success-border)",
+          solid: "var(--success-solid)",
         },
         warning: {
           DEFAULT: "var(--warning)",
           soft: "var(--warning-soft)",
           border: "var(--warning-border)",
+          solid: "var(--warning-solid)",
         },
         danger: {
           DEFAULT: "var(--danger)",
           soft: "var(--danger-soft)",
           border: "var(--danger-border)",
+          solid: "var(--danger-solid)",
         },
       },
       borderRadius: {

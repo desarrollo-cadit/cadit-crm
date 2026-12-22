@@ -1,5 +1,8 @@
 import type { Currency } from "@/lib/db/schema";
 import { coincideConBusqueda } from "@/lib/contact-search";
+import { csvField } from "@/lib/csv";
+import { minorToCsv } from "@/lib/money";
+import { etiquetaDeMedio } from "@/lib/medios-de-pago";
 import type { FilaFacturacion } from "@/lib/facturacion";
 
 /**
@@ -17,11 +20,15 @@ import type { FilaFacturacion } from "@/lib/facturacion";
  */
 
 export type EstadoDeCobro = "pendiente" | "parcial" | "vencida" | "pagada";
-export type FiltroDeEstado = "todos" | "con_saldo" | EstadoDeCobro;
+/** `a_cuenta`: ya entró plata pero la venta todavía tiene saldo (cualquier estado con algo cobrado y algo por cobrar). */
+export type FiltroDeEstado = "todos" | "con_saldo" | "a_cuenta" | EstadoDeCobro;
+export type FiltroDeFactura = "todas" | "con" | "sin";
 
 export type FilaDeCobro = {
   /** La inscripción que lleva el cobro: la titular en una venta de empresa. */
   ventaId: string;
+  /** La persona de la inscripción que lleva el cobro (para aplicarle una seña). */
+  contactId: string;
   cohortId: string;
   /** La empresa (venta de empresa) o el alumno: quien tiene que pagar. */
   quien: string;
@@ -50,6 +57,10 @@ export type FilaDeCobro = {
   } | null;
   /** Tiene número de factura: decide en qué pestaña de Facturación se abre la venta. */
   facturada: boolean;
+  /** Día real de emisión de la factura (`AAAA-MM-DD`); `null` = sin factura o «Sin fecha». */
+  fechaFactura: string | null;
+  /** Los días (`AAAA-MM-DD`) en que entró cada cobro no anulado, para filtrar por fecha de pago. */
+  fechasDePago: string[];
 };
 
 /**
@@ -89,6 +100,7 @@ export function armarFilasDeCobro(filas: readonly FilaFacturacion[]): FilaDeCobr
     const saldo = cobro.saldo ?? Math.max(0, pactado - cobro.pagado);
     out.push({
       ventaId,
+      contactId: representante.contactId,
       cohortId: representante.cohortId,
       quien: venta && representante.empresa ? representante.empresa.razonSocial : representante.alumno,
       esEmpresa: venta !== null && representante.empresa !== null,
@@ -106,24 +118,78 @@ export function armarFilasDeCobro(filas: readonly FilaFacturacion[]): FilaDeCobr
       ultimoCobro: null,
       // En una venta de empresa la factura es de la empresa: alcanza con que la tenga la titular.
       facturada: (representante.invoiceNumber ?? "").trim() !== "",
+      fechaFactura: representante.fechaFactura,
+      fechasDePago: [],
     });
   }
   return out;
 }
 
 /** `medio`: el del ÚLTIMO cobro de la venta (vacío o ausente = todos). */
-export type FiltrosDeCobros = { busqueda: string; estado: FiltroDeEstado; cohortId: string; medio?: string };
+export type FiltrosDeCobros = {
+  busqueda: string;
+  estado: FiltroDeEstado;
+  cohortId: string;
+  medio?: string;
+  /** Con o sin número de factura. */
+  factura?: FiltroDeFactura;
+  /** Rango de la fecha de factura (`AAAA-MM-DD`, inclusive). Las ventas sin fecha quedan fuera si hay rango. */
+  facturaDesde?: string;
+  facturaHasta?: string;
+  /** Rango de la fecha de pago: alcanza con UN cobro dentro del rango. */
+  pagoDesde?: string;
+  pagoHasta?: string;
+};
 
 export function filtrarCobros(filas: readonly FilaDeCobro[], f: FiltrosDeCobros): FilaDeCobro[] {
   return filas.filter((x) => {
     if (f.cohortId && x.cohortId !== f.cohortId) return false;
     if (f.medio && x.ultimoCobro?.medio !== f.medio) return false;
+    if (f.factura === "con" && !x.facturada) return false;
+    if (f.factura === "sin" && x.facturada) return false;
+    if (f.facturaDesde && !(x.fechaFactura && x.fechaFactura >= f.facturaDesde)) return false;
+    if (f.facturaHasta && !(x.fechaFactura && x.fechaFactura <= f.facturaHasta)) return false;
+    if ((f.pagoDesde || f.pagoHasta) && !x.fechasDePago.some((d) => (!f.pagoDesde || d >= f.pagoDesde) && (!f.pagoHasta || d <= f.pagoHasta))) return false;
     if (f.estado === "con_saldo" && x.estado === "pagada") return false;
-    if (f.estado !== "todos" && f.estado !== "con_saldo" && x.estado !== f.estado) return false;
+    if (f.estado === "a_cuenta" && !esACuenta(x)) return false;
+    if (f.estado !== "todos" && f.estado !== "con_saldo" && f.estado !== "a_cuenta" && x.estado !== f.estado) return false;
     return coincideConBusqueda(f.busqueda, {
       texto: [x.quien, x.empresa ?? "", x.curso, x.cohorte ?? ""],
       telefono: null,
     });
+  });
+}
+
+/** «A cuenta»: ya se cobró algo, pero queda saldo. */
+export function esACuenta(f: Pick<FilaDeCobro, "pagado" | "saldo">): boolean {
+  return f.pagado > 0 && f.saldo > 0;
+}
+
+export type ClaveDeOrden = "defecto" | "mes_de_cobro" | "monto";
+export type SentidoDeOrden = "asc" | "desc";
+
+/**
+ * Orden elegido por la persona. «Mes de cobro» = el mes del ÚLTIMO cobro (las
+ * ventas sin cobros quedan siempre al final, en cualquier sentido); «monto» = lo
+ * pactado. El desempate es el orden de siempre, así que el resultado es estable.
+ */
+export function ordenarPorClave(
+  filas: readonly FilaDeCobro[],
+  clave: ClaveDeOrden,
+  sentido: SentidoDeOrden
+): FilaDeCobro[] {
+  if (clave === "defecto") return [...filas];
+  const signo = sentido === "asc" ? 1 : -1;
+  return [...filas].sort((a, b) => {
+    if (clave === "mes_de_cobro") {
+      const ma = a.ultimoCobro?.fecha.slice(0, 7) ?? null;
+      const mb = b.ultimoCobro?.fecha.slice(0, 7) ?? null;
+      if (ma === null && mb === null) return 0;
+      if (ma === null) return 1;
+      if (mb === null) return -1;
+      return ma.localeCompare(mb) * signo || (a.ultimoCobro!.fecha.localeCompare(b.ultimoCobro!.fecha)) * signo;
+    }
+    return (a.pactado - b.pactado) * signo;
   });
 }
 
@@ -203,4 +269,66 @@ export function evaluarMontoDeCobro(saldo: number, amount: number | null | undef
     return { ok: false, code: "monto_mayor_al_saldo", message: "El monto es mayor al saldo de la venta." };
   }
   return { ok: true, monto, parcial: monto < saldo, queda: saldo - monto };
+}
+
+const ESTADO_EN_CSV: Record<EstadoDeCobro, string> = {
+  pagada: "Pagada",
+  parcial: "Parcial",
+  vencida: "Vencida",
+  pendiente: "Sin cobrar",
+};
+
+/**
+ * El CSV de Cobros (lo abre Excel): exactamente las filas que la pantalla muestra
+ * con sus filtros. Se arma en el navegador con lo que ya viajó con `cobranza.ver`;
+ * montos con decimales (`minorToCsv`), nunca centésimos crudos.
+ */
+export function cobrosCsv(filas: readonly FilaDeCobro[]): string {
+  const encabezado = [
+    "Quién paga",
+    "Tipo",
+    "Empresa",
+    "Curso",
+    "Grupo",
+    "Moneda",
+    "Pactado",
+    "Cobrado",
+    "Saldo",
+    "Estado",
+    "Cuotas pagadas",
+    "Cuotas totales",
+    "Cuotas vencidas",
+    "Próximo vencimiento",
+    "Último cobro",
+    "Medio",
+    "Banco",
+    "Factura",
+    "Fecha de factura",
+  ];
+  const lineas = filas.map((f) =>
+    [
+      f.quien,
+      f.esEmpresa ? "Empresa" : "Particular",
+      f.esEmpresa ? f.quien : f.empresa,
+      f.curso,
+      f.cohorte,
+      f.currency,
+      minorToCsv(f.pactado, f.currency),
+      minorToCsv(f.pagado, f.currency),
+      minorToCsv(f.saldo, f.currency),
+      ESTADO_EN_CSV[f.estado],
+      String(f.cuotas.pagadas),
+      String(f.cuotas.total),
+      String(f.cuotas.vencidas),
+      f.proximoVencimiento,
+      f.ultimoCobro?.fecha ?? null,
+      f.ultimoCobro ? etiquetaDeMedio(f.ultimoCobro.medio) : null,
+      f.ultimoCobro?.banco ?? null,
+      f.facturada ? "Con factura" : "Sin factura",
+      f.facturada ? (f.fechaFactura ?? "Sin fecha") : null,
+    ]
+      .map(csvField)
+      .join(",")
+  );
+  return [encabezado.map(csvField).join(","), ...lineas].join("\r\n");
 }

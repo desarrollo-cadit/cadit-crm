@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, HandCoins, Printer } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, HandCoins, Printer } from "lucide-react";
 import { imprimirListado } from "@/lib/listado-imprimible";
 import { listadoDeCobros } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
 import { BillingNotes } from "@/components/cohorts/billing-notes";
+import { CreditNotes } from "@/components/cohorts/credit-notes";
+import { SenasPanel } from "@/components/cobros/senas-panel";
 import {
   Buscador,
   Desplegable,
   OpcionUnica,
+  RangoDeFechas,
   Resaltado,
   ResumenDeFiltros,
   Segmentado,
@@ -27,7 +30,20 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MontoDeCobro, type ValorDeCobro } from "@/components/cobros/monto-de-cobro";
-import { evaluarMontoDeCobro, filtrarCobros, totalesDeCobros, type EstadoDeCobro, type FilaDeCobro, type FiltroDeEstado } from "@/lib/cobros";
+import {
+  cobrosCsv,
+  esACuenta,
+  evaluarMontoDeCobro,
+  filtrarCobros,
+  ordenarPorClave,
+  totalesDeCobros,
+  type ClaveDeOrden,
+  type EstadoDeCobro,
+  type FilaDeCobro,
+  type FiltroDeEstado,
+  type FiltroDeFactura,
+  type SentidoDeOrden,
+} from "@/lib/cobros";
 import { formatAmount } from "@/lib/money";
 import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO, MEDIOS_DE_PAGO_ELEGIBLES, etiquetaDeMedio } from "@/lib/medios-de-pago";
 import { notify } from "@/lib/notify";
@@ -44,16 +60,31 @@ import { formatearDiaCorto } from "@/lib/objetivo-facturacion";
 
 const dinero = (n: number, c: string) => formatAmount(n, c);
 
-const ESTADO: Record<EstadoDeCobro, { texto: string; variante: "success" | "warning" | "destructive" | "secondary" }> = {
-  pagada: { texto: "Pagada", variante: "success" },
-  parcial: { texto: "Parcial", variante: "warning" },
-  vencida: { texto: "Vencida", variante: "destructive" },
-  pendiente: { texto: "Sin cobrar", variante: "destructive" },
+const ESTADO: Record<EstadoDeCobro, { texto: string; variante: "success-strong" | "warning-strong" | "destructive-strong" }> = {
+  pagada: { texto: "Pagada", variante: "success-strong" },
+  parcial: { texto: "Parcial", variante: "warning-strong" },
+  vencida: { texto: "Vencida", variante: "destructive-strong" },
+  pendiente: { texto: "Sin cobrar", variante: "destructive-strong" },
 };
+
+const FILTRO_DE_FACTURA: { clave: FiltroDeFactura; etiqueta: string }[] = [
+  { clave: "todas", etiqueta: "Con o sin factura" },
+  { clave: "con", etiqueta: "Con factura" },
+  { clave: "sin", etiqueta: "Sin factura" },
+];
+
+const ORDENES: { clave: ClaveDeOrden; sentido: SentidoDeOrden; etiqueta: string }[] = [
+  { clave: "defecto", sentido: "asc", etiqueta: "Lo más urgente primero" },
+  { clave: "mes_de_cobro", sentido: "asc", etiqueta: "Mes de cobro: más antiguo primero" },
+  { clave: "mes_de_cobro", sentido: "desc", etiqueta: "Mes de cobro: más reciente primero" },
+  { clave: "monto", sentido: "asc", etiqueta: "Monto: menor a mayor" },
+  { clave: "monto", sentido: "desc", etiqueta: "Monto: mayor a menor" },
+];
 
 const FILTRO_DE_ESTADO: { clave: FiltroDeEstado; etiqueta: string }[] = [
   { clave: "todos", etiqueta: "Todas" },
   { clave: "con_saldo", etiqueta: "Con saldo" },
+  { clave: "a_cuenta", etiqueta: "A cuenta" },
   { clave: "vencida", etiqueta: "Vencidas" },
   { clave: "pagada", etiqueta: "Pagadas" },
 ];
@@ -81,6 +112,12 @@ export function CobrosClient({
   const [estado, setEstado] = useState<FiltroDeEstado>("todos");
   const [cohortId, setCohortId] = useState("");
   const [medio, setMedio] = useState("");
+  const [factura, setFactura] = useState<FiltroDeFactura>("todas");
+  const [facturaDesde, setFacturaDesde] = useState("");
+  const [facturaHasta, setFacturaHasta] = useState("");
+  const [pagoDesde, setPagoDesde] = useState("");
+  const [pagoHasta, setPagoHasta] = useState("");
+  const [orden, setOrden] = useState(0);
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [cobrando, setCobrando] = useState<FilaDeCobro | null>(null);
 
@@ -104,10 +141,14 @@ export function CobrosClient({
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
   }, [filas]);
 
-  const visibles = useMemo(
-    () => filtrarCobros(filas ?? [], { busqueda, estado, cohortId, medio }),
-    [filas, busqueda, estado, cohortId, medio]
-  );
+  const visibles = useMemo(() => {
+    const o = ORDENES[orden]!;
+    return ordenarPorClave(
+      filtrarCobros(filas ?? [], { busqueda, estado, cohortId, medio, factura, facturaDesde, facturaHasta, pagoDesde, pagoHasta }),
+      o.clave,
+      o.sentido
+    );
+  }, [filas, busqueda, estado, cohortId, medio, factura, facturaDesde, facturaHasta, pagoDesde, pagoHasta, orden]);
   const totales = useMemo(() => totalesDeCobros(visibles), [visibles]);
 
   const nombreDeGrupo = grupos.find(([id]) => id === cohortId)?.[1];
@@ -118,13 +159,56 @@ export function CobrosClient({
       : []),
     ...(cohortId ? [{ clave: "grupo", etiqueta: nombreDeGrupo ?? "Grupo", quitar: () => setCohortId("") }] : []),
     ...(medio ? [{ clave: "medio", etiqueta: `Medio: ${etiquetaDeMedio(medio)}`, quitar: () => setMedio("") }] : []),
+    ...(factura !== "todas"
+      ? [{ clave: "factura", etiqueta: FILTRO_DE_FACTURA.find((o) => o.clave === factura)!.etiqueta, quitar: () => setFactura("todas") }]
+      : []),
+    ...(facturaDesde || facturaHasta
+      ? [
+          {
+            clave: "fecha-factura",
+            etiqueta: `Factura ${facturaDesde ? `desde ${formatearDiaCorto(facturaDesde)}` : ""}${facturaDesde && facturaHasta ? " " : ""}${facturaHasta ? `hasta ${formatearDiaCorto(facturaHasta)}` : ""}`,
+            quitar: () => {
+              setFacturaDesde("");
+              setFacturaHasta("");
+            },
+          },
+        ]
+      : []),
+    ...(pagoDesde || pagoHasta
+      ? [
+          {
+            clave: "fecha-pago",
+            etiqueta: `Pago ${pagoDesde ? `desde ${formatearDiaCorto(pagoDesde)}` : ""}${pagoDesde && pagoHasta ? " " : ""}${pagoHasta ? `hasta ${formatearDiaCorto(pagoHasta)}` : ""}`,
+            quitar: () => {
+              setPagoDesde("");
+              setPagoHasta("");
+            },
+          },
+        ]
+      : []),
   ];
   const limpiar = () => {
     setBusqueda("");
     setEstado("todos");
     setCohortId("");
     setMedio("");
+    setFactura("todas");
+    setFacturaDesde("");
+    setFacturaHasta("");
+    setPagoDesde("");
+    setPagoHasta("");
   };
+
+  function exportar() {
+    // BOM: Excel abre el UTF-8 con tildes sin preguntar.
+    const blob = new Blob(["\uFEFF", cobrosCsv(visibles)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `cobros-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   const alternar = (id: string) =>
     setAbiertas((a) => {
@@ -164,6 +248,10 @@ export function CobrosClient({
             <Printer className="mr-1.5 h-4 w-4" />
             Imprimir
           </Button>
+          <Button variant="outline" size="sm" disabled={visibles.length === 0} onClick={exportar}>
+            <Download className="mr-1.5 h-4 w-4" />
+            Exportar a Excel
+          </Button>
           <Segmentado<FiltroDeEstado>
             etiqueta="Estado del cobro"
             opciones={FILTRO_DE_ESTADO}
@@ -172,6 +260,10 @@ export function CobrosClient({
           />
         </div>
       </header>
+
+      {filas && (
+        <SenasPanel filas={filas} puedeRegistrar={puedeRegistrar} puedeDevolver={puedeCorregir} onApplied={() => void cargar()} />
+      )}
 
       {error && (
         <p className="text-sm text-destructive">No pudimos cargar los cobros. Podés recargar la página en un momento.</p>
@@ -273,6 +365,47 @@ export function CobrosClient({
                 </>
               )}
             </Desplegable>
+            <Desplegable etiqueta="Factura" valor={FILTRO_DE_FACTURA.find((o) => o.clave === factura)!.etiqueta} activo={factura !== "todas"}>
+              {(cerrar) => (
+                <>
+                  {FILTRO_DE_FACTURA.map((o) => (
+                    <OpcionUnica
+                      key={o.clave}
+                      elegida={factura === o.clave}
+                      onElegir={() => {
+                        setFactura(o.clave);
+                        cerrar();
+                      }}
+                    >
+                      {o.etiqueta}
+                    </OpcionUnica>
+                  ))}
+                </>
+              )}
+            </Desplegable>
+            <RangoDeFechas etiqueta="Fecha de factura desde" desde={facturaDesde} hasta={facturaHasta} onDesde={setFacturaDesde} onHasta={setFacturaHasta} />
+            <RangoDeFechas etiqueta="Fecha de pago desde" desde={pagoDesde} hasta={pagoHasta} onDesde={setPagoDesde} onHasta={setPagoHasta} />
+            <Desplegable etiqueta="Ordenar" valor={ORDENES[orden]!.etiqueta} activo={orden !== 0}>
+              {(cerrar) => (
+                <>
+                  {ORDENES.map((o, i) => (
+                    <OpcionUnica
+                      key={`${o.clave}-${o.sentido}`}
+                      elegida={orden === i}
+                      onElegir={() => {
+                        setOrden(i);
+                        cerrar();
+                      }}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {o.clave !== "defecto" && (o.sentido === "asc" ? <ArrowUp className="h-3 w-3" aria-hidden /> : <ArrowDown className="h-3 w-3" aria-hidden />)}
+                        {o.etiqueta}
+                      </span>
+                    </OpcionUnica>
+                  ))}
+                </>
+              )}
+            </Desplegable>
           </TarjetaDeFiltros>
 
           {filas.length === 0 ? (
@@ -304,7 +437,10 @@ export function CobrosClient({
                     const abierta = abiertas.has(f.ventaId);
                     return (
                       <Fragment key={f.ventaId}>
-                        <TableRow className="hover:bg-subtle">
+                        <TableRow
+                          className={f.pagado > 0 ? "bg-success-soft hover:bg-success-soft" : "hover:bg-subtle"}
+                          data-cobrado={f.pagado > 0 ? "true" : undefined}
+                        >
                           <TableCell className="align-top">
                             <p className="font-medium">
                               <Resaltado texto={f.quien} busqueda={busqueda} />
@@ -321,12 +457,19 @@ export function CobrosClient({
                             <Resaltado texto={f.cohorte ? `${f.curso} — ${f.cohorte}` : f.curso} busqueda={busqueda} />
                           </TableCell>
                           <TableCell className="text-right align-top tabular-nums">{dinero(f.pactado, f.currency)}</TableCell>
-                          <TableCell className="text-right align-top tabular-nums">{dinero(f.pagado, f.currency)}</TableCell>
+                          <TableCell className={`text-right align-top tabular-nums ${f.pagado > 0 ? "font-semibold text-success" : ""}`}>
+                            {dinero(f.pagado, f.currency)}
+                          </TableCell>
                           <TableCell className="text-right align-top font-medium tabular-nums">
                             {f.saldo > 0 ? dinero(f.saldo, f.currency) : "—"}
                           </TableCell>
                           <TableCell className="align-top">
                             <Badge variant={ESTADO[f.estado].variante}>{ESTADO[f.estado].texto}</Badge>
+                            {esACuenta(f) && f.estado !== "parcial" && (
+                              <Badge variant="warning" className="ml-1">
+                                A cuenta
+                              </Badge>
+                            )}
                             <p className="mt-1 text-xs text-muted-foreground">
                               {f.cuotas.total > 0
                                 ? `${f.cuotas.pagadas}/${f.cuotas.total} cuotas${f.cuotas.vencidas > 0 ? ` · ${f.cuotas.vencidas} vencida${f.cuotas.vencidas === 1 ? "" : "s"}` : ""}`
@@ -393,6 +536,14 @@ export function CobrosClient({
                               />
                               <div className="mt-3">
                                 <BillingNotes enrollmentId={f.ventaId} puedeEscribir={puedeNotas} />
+                              </div>
+                              <div className="mt-3">
+                                <CreditNotes
+                                  enrollmentId={f.ventaId}
+                                  tieneFactura={f.facturada}
+                                  puedeEmitir={puedeAnotarRecibo}
+                                  onChanged={() => void cargar()}
+                                />
                               </div>
                             </TableCell>
                           </TableRow>

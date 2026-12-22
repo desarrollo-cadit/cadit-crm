@@ -81,6 +81,12 @@ export async function listarCobros(organizationId: string): Promise<FilaDeCobro[
     const actual = proximo.get(c.enrollmentId);
     if (!actual || d < actual) proximo.set(c.enrollmentId, d);
   }
+  const diasDePago = new Map<string, string[]>();
+  for (const x of pagos) {
+    const lista = diasDePago.get(x.enrollmentId) ?? [];
+    lista.push(dia(x.paidAt));
+    diasDePago.set(x.enrollmentId, lista);
+  }
   const ultimo = new Map<string, FilaDeCobro["ultimoCobro"] & { _paidAt: Date }>();
   for (const x of pagos) {
     const previo = ultimo.get(x.enrollmentId);
@@ -103,6 +109,7 @@ export async function listarCobros(organizationId: string): Promise<FilaDeCobro[
       const u = ultimo.get(f.ventaId);
       return {
         ...f,
+        fechasDePago: diasDePago.get(f.ventaId) ?? [],
         // Una venta ya pagada no tiene "próximo": no se le muestra un vencimiento viejo.
         proximoVencimiento: f.estado === "pagada" ? null : (proximo.get(f.ventaId) ?? null),
         ultimoCobro: u ? { fecha: u.fecha, medio: u.medio, banco: u.banco, recibido: u.recibido ?? null } : null,

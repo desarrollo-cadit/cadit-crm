@@ -18,6 +18,10 @@ const badgeVariants = cva(
         success: "border-success-border bg-success-soft text-success",
         warning: "border-warning-border bg-warning-soft text-warning",
         destructive: "border-danger-border bg-danger-soft text-danger",
+        /* Estados que tienen que saltar a la vista: relleno sólido, texto blanco. */
+        "success-strong": "border-transparent bg-success-solid font-semibold text-on-solid",
+        "warning-strong": "border-transparent bg-warning-solid font-semibold text-on-solid",
+        "destructive-strong": "border-transparent bg-danger-solid font-semibold text-on-solid",
       },
     },
     defaultVariants: { variant: "default" },

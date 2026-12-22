@@ -127,6 +127,11 @@
     --danger-soft: #faf1f0;
     --danger-border: #ecd4d2;
     --danger-hover: #8c4441;
+    /* Estados con relleno sólido (badges que tienen que saltar a la vista). */
+    --success-solid: #2f7a4d;
+    --warning-solid: #9a6a12;
+    --danger-solid: #b3382f;
+    --on-solid: #ffffff;
     /*
       020 (T021) — El texto que va ENCIMA de un relleno de estado sólido
       (el botón "Vino/Tarde/Faltó" del portal).
@@ -278,6 +283,10 @@
     --danger-soft: #2a1f21;
     --danger-border: #5a3738;
     --danger-hover: #dc8f8b;
+    --success-solid: #2f7a4d;
+    --warning-solid: #9a6a12;
+    --danger-solid: #b3382f;
+    --on-solid: #ffffff;
     /* Invertido: los rellenos de estado son claros en este tema. */
     --on-state: #141417;
 

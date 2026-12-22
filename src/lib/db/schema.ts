@@ -4968,6 +4968,81 @@ export const billingNote = pgTable(
   ]
 );
 
+/**
+ * 2026-12-22 — Nota de crédito: el documento que ANULA la factura de una venta.
+ * Guarda los datos de la factura anulada (la inscripción los pierde al emitirla y
+ * vuelve a Pendientes de facturar).
+ */
+export const creditNote = pgTable(
+  "credit_note",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id, { onDelete: "cascade" }),
+    number: text("number").notNull(),
+    /** El día real en que se emitió la nota (`AAAA-MM-DD`). */
+    issuedOn: date("issued_on", { mode: "string" }).notNull(),
+    reason: text("reason"),
+    /** La factura anulada. */
+    invoiceNumber: text("invoice_number").notNull(),
+    invoiceDate: date("invoice_date", { mode: "string" }),
+    issuingCompanyId: text("issuing_company_id").references(() => issuingCompany.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("credit_note_org_enrollment_idx").on(t.organizationId, t.enrollmentId),
+    check("credit_note_number_len", sql`length(trim(${t.number})) BETWEEN 1 AND 120`),
+  ]
+);
+
+/**
+ * 2026-12-22 — Seña de un cliente: plata que una persona deja ANTES de tener una
+ * venta. Al aplicarla a una venta se convierte en un pago de esa venta
+ * (`applied_payment_id`); si no se usa, se devuelve (`refunded_at`).
+ */
+export const customerDeposit = pgTable(
+  "customer_deposit",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    contactId: text("contact_id")
+      .notNull()
+      .references(() => contact.id, { onDelete: "cascade" }),
+    /** Para qué es («Revit marzo»). */
+    concept: text("concept"),
+    amount: bigint("amount", { mode: "number" }).notNull(),
+    currency: text("currency", { enum: CURRENCIES }).notNull().default("UYU"),
+    /** Cuándo entró la plata de verdad. */
+    paidAt: timestamp("paid_at").notNull(),
+    method: text("method", { enum: MEDIOS_DE_PAGO }).notNull(),
+    bank: text("bank"),
+    notes: text("notes"),
+    appliedEnrollmentId: text("applied_enrollment_id").references(() => enrollment.id, { onDelete: "set null" }),
+    appliedPaymentId: text("applied_payment_id").references(() => payment.id, { onDelete: "set null" }),
+    appliedAt: timestamp("applied_at"),
+    refundedAt: timestamp("refunded_at"),
+    refundNote: text("refund_note"),
+    refundedBy: text("refunded_by").references(() => user.id, { onDelete: "set null" }),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("customer_deposit_org_contact_idx").on(t.organizationId, t.contactId),
+    index("customer_deposit_org_available_idx")
+      .on(t.organizationId, t.paidAt)
+      .where(sql`${t.appliedAt} IS NULL AND ${t.refundedAt} IS NULL`),
+    check("customer_deposit_amount_positive", sql`${t.amount} > 0`),
+    check("customer_deposit_one_outcome", sql`NOT (${t.appliedAt} IS NOT NULL AND ${t.refundedAt} IS NOT NULL)`),
+  ]
+);
+
 /* ============================================================
  * 045 — Marketing: campañas por correo (constitución 1.8.0, II.3)
  * ============================================================ */
