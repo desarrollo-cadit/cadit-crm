@@ -73,6 +73,7 @@ export function BillingPanel({
   puedeAnotarRecibo = false,
   puedeRegistrar = true,
   puedeCorregir = true,
+  puedeCorregirMedio = false,
   currency: monedaDeLaVenta = "UYU",
   onChanged,
 }: {
@@ -84,6 +85,8 @@ export function BillingPanel({
   puedeRegistrar?: boolean;
   /** `cobranza.editar`: refinanciar y anular pagos. Por defecto sí. */
   puedeCorregir?: boolean;
+  /** `cobranza.medio`: corregir el medio y el banco de un pago ya registrado. */
+  puedeCorregirMedio?: boolean;
   /** Moneda de la venta, para una seña cargada antes de que exista el plan. */
   currency?: Currency;
   /** Avisa que algo cambió (Facturación refresca su resumen de cobro). */
@@ -108,6 +111,8 @@ export function BillingPanel({
    * detrás de una confirmación porque cambia lo pactado con el alumno.
    */
   const [refinancing, setRefinancing] = useState(false);
+  /** 2026-12-22 — El pago cuyo medio y banco se están corrigiendo, con lo que se va escribiendo. */
+  const [corrigiendo, setCorrigiendo] = useState<{ id: string; method: string; bank: string } | null>(null);
 
   const refetch = useCallback(async () => {
     const res = await fetch(`/api/enrollments/${enrollmentId}/installments`).catch(() => null);
@@ -164,6 +169,22 @@ export function BillingPanel({
     }).catch(() => null);
     if (!res?.ok) notify.error(await readError(res, "No se pudo anular el pago"));
     else notify.success("Pago anulado.");
+    void actualizar();
+  }
+
+  async function guardarMedio() {
+    if (!corrigiendo) return;
+    const res = await fetch(`/api/payments/${corrigiendo.id}/method`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ method: corrigiendo.method, bank: corrigiendo.bank.trim() || null }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      notify.error(await readError(res, "No se pudo corregir el medio de pago"));
+      return;
+    }
+    notify.success("Medio de pago corregido.");
+    setCorrigiendo(null);
     void actualizar();
   }
 
@@ -323,7 +344,7 @@ export function BillingPanel({
       {payments.length > 0 && (
         <ul className="space-y-1 text-xs text-muted-foreground">
           {payments.map((p) => (
-            <li key={p.id} className="flex items-center gap-2">
+            <li key={p.id} className="flex flex-wrap items-center gap-2">
               <span className={p.voidedAt ? "line-through" : ""}>
                 {day(p.paidAt)} · {money(p.amount, p.currency)}
                 {p.received
@@ -352,6 +373,21 @@ export function BillingPanel({
                   {p.receiptNumber ? "corregir recibo" : "anotar recibo"}
                 </button>
               )}
+              {!p.voidedAt && puedeCorregirMedio && (
+                <button
+                  type="button"
+                  className="underline hover:text-foreground"
+                  onClick={() =>
+                    setCorrigiendo({
+                      id: p.id,
+                      method: p.method === "tarjeta" ? "otro" : p.method,
+                      bank: p.bank ?? "",
+                    })
+                  }
+                >
+                  corregir medio
+                </button>
+              )}
               {p.voidedAt ? (
                 <span className="text-destructive">anulado: {p.voidReason}</span>
               ) : (
@@ -364,6 +400,44 @@ export function BillingPanel({
                     anular
                   </button>
                 )
+              )}
+              {corrigiendo?.id === p.id && (
+                <div className="flex w-full flex-wrap items-end gap-2 pt-1">
+                  <div className="space-y-1">
+                    <Label htmlFor={`fix-method-${p.id}`} className="text-xs">
+                      Medio
+                    </Label>
+                    <Select
+                      id={`fix-method-${p.id}`}
+                      value={corrigiendo.method}
+                      onChange={(e) => setCorrigiendo({ ...corrigiendo, method: e.target.value })}
+                    >
+                      {MEDIOS_DE_PAGO_ELEGIBLES.map((m) => (
+                        <option key={m} value={m}>
+                          {ETIQUETA_DE_MEDIO[m]}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor={`fix-bank-${p.id}`} className="text-xs">
+                      Banco
+                    </Label>
+                    <Input
+                      id={`fix-bank-${p.id}`}
+                      className="h-8 w-44"
+                      value={corrigiendo.bank}
+                      maxLength={120}
+                      onChange={(e) => setCorrigiendo({ ...corrigiendo, bank: e.target.value })}
+                    />
+                  </div>
+                  <Button size="sm" onClick={() => void guardarMedio()}>
+                    Guardar
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setCorrigiendo(null)}>
+                    Cancelar
+                  </Button>
+                </div>
               )}
             </li>
           ))}

@@ -122,6 +122,7 @@ export function FacturacionClient({
   puedeFacturar,
   puedeRegistrarCobro = false,
   puedeCorregirCobro = false,
+  puedeCorregirMedio = false,
   initialTab = "pendientes",
   initialCohortId = null,
   puedeConfigurarEmisoras = false,
@@ -132,6 +133,8 @@ export function FacturacionClient({
   puedeRegistrarCobro?: boolean;
   /** `cobranza.editar`: refinanciar y anular pagos desde la venta. */
   puedeCorregirCobro?: boolean;
+  /** `cobranza.medio`: corregir el medio y el banco de un cobro. */
+  puedeCorregirMedio?: boolean;
   /** 2026-10-26 — De `?tab=pendientes|facturadas`, validada por el servidor. */
   initialTab?: PestanaFacturacion;
   /** 2026-10-26 — De `?grupo=<id>`: abre filtrada por ese grupo. */
@@ -762,6 +765,7 @@ export function FacturacionClient({
                 currency={f.currency}
                 puedeRegistrar={puedeRegistrarCobro}
                 puedeCorregir={puedeCorregirCobro}
+                puedeCorregirMedio={puedeCorregirMedio}
                 puedeAnotarRecibo={puedeFacturar}
                 onChanged={refrescarCobro}
               />
@@ -1226,6 +1230,7 @@ export function FacturacionClient({
                               currency={b.venta.currency}
                               puedeRegistrar={puedeRegistrarCobro}
                               puedeCorregir={puedeCorregirCobro}
+                puedeCorregirMedio={puedeCorregirMedio}
                               puedeAnotarRecibo={puedeFacturar}
                               onChanged={refrescarCobro}
                             />

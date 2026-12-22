@@ -231,6 +231,14 @@ export const CAPABILITIES = [
    * la reparte desde /settings/roles.
    */
   "facturacion.notas",
+  /**
+   * 2026-12-22 — CORREGIR CÓMO SE PAGÓ un cobro ya registrado (medio y banco:
+   * «puse OCA y era Mercado Pago»). Solo esos dos datos: monto, fecha, cuota y
+   * moneda NO se tocan (eso es anular y volver a cargar, `cobranza.editar`).
+   * De fábrica Dirección (que tiene todas) y Administración; el dueño la
+   * reparte desde /settings/roles.
+   */
+  "cobranza.medio",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -346,6 +354,9 @@ const sinDisciplinas = (c: Capability) => c !== "disciplinas.asignar";
 /** 2026-12-22 — Las notas de cobranza son de Administración y de Dirección (que tiene todas). */
 const sinNotasDeCobro = (c: Capability) => c !== "facturacion.notas";
 
+/** 2026-12-22 — Corregir el medio de un cobro es de Administración y de Dirección. */
+const sinMedioDeCobro = (c: Capability) => c !== "cobranza.medio";
+
 /**
  * 2026-10-26 (decisión del dueño) — Coordinación no asigna ni quita
  * licencias: es tarea de soporte. Las sigue viendo en el roster.
@@ -386,7 +397,8 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinAvisosDeCobro(c) &&
       sinCostos(c) &&
       sinDisciplinas(c) &&
-      sinNotasDeCobro(c)
+      sinNotasDeCobro(c) &&
+      sinMedioDeCobro(c)
     ),
 };
 
@@ -435,7 +447,8 @@ export const SYSTEM_ROLES: readonly {
         sinObjetivos(c) &&
         sinAvisosDeCobro(c) &&
         sinCostos(c) &&
-        sinNotasDeCobro(c)
+        sinNotasDeCobro(c) &&
+      sinMedioDeCobro(c)
       ),
   },
   {
@@ -459,7 +472,8 @@ export const SYSTEM_ROLES: readonly {
         sinAvisosDeCobro(c) &&
         sinCostos(c) &&
         sinDisciplinas(c) &&
-        sinNotasDeCobro(c)
+        sinNotasDeCobro(c) &&
+      sinMedioDeCobro(c)
       ),
   },
   /**
@@ -518,6 +532,8 @@ export const SYSTEM_ROLES: readonly {
       "costos.editar",
       // 2026-12-22 — Deja notas de cobranza en una venta, con fecha de promesa opcional.
       "facturacion.notas",
+      // 2026-12-22 — Corrige el medio y el banco de un cobro; no toca montos.
+      "cobranza.medio",
     ],
   },
   /**

@@ -63,11 +63,14 @@ const COLUMNAS = 9;
 export function CobrosClient({
   puedeRegistrar,
   puedeCorregir,
+  puedeCorregirMedio,
   puedeAnotarRecibo,
   puedeNotas = false,
 }: {
   puedeRegistrar: boolean;
   puedeCorregir: boolean;
+  /** `cobranza.medio`: corregir el medio y el banco de un cobro. */
+  puedeCorregirMedio: boolean;
   puedeAnotarRecibo: boolean;
   /** `facturacion.notas`: escribir notas de cobranza en la venta. */
   puedeNotas?: boolean;
@@ -384,6 +387,7 @@ export function CobrosClient({
                                 currency={f.currency}
                                 puedeRegistrar={puedeRegistrar}
                                 puedeCorregir={puedeCorregir}
+                                puedeCorregirMedio={puedeCorregirMedio}
                                 puedeAnotarRecibo={puedeAnotarRecibo}
                                 onChanged={() => void cargar()}
                               />

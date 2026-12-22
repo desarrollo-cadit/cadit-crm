@@ -1,7 +1,7 @@
 import { asc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql, sum } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { CURRENCIES, type Currency } from "@/lib/db/schema";
-import type { MedioDePago } from "@/lib/medios-de-pago";
+import { etiquetaDeMedio, type MedioDePago } from "@/lib/medios-de-pago";
 import { newId } from "@/lib/db/ids";
 import { minorFromDb, splitMinor } from "@/lib/money";
 import { deudaVigente } from "@/lib/db/enrollment-baja";
@@ -547,6 +547,57 @@ export async function voidPayment(
     .where(
       scoped(schema.payment.organizationId, organizationId, eq(schema.payment.id, paymentId))
     )
+    .returning();
+
+  return { ok: true, data: serializePayment(updated[0]!) };
+}
+
+/**
+ * 2026-12-22 — Corrige CÓMO se pagó: el medio y el banco. Nada más: monto,
+ * fecha, cuota y moneda quedan como estaban (cambiarlos es anular y volver a
+ * cargar). La corrección no se pierde: se anota en las notas del pago con el
+ * valor anterior, quién y cuándo, para que la caja del mes siga explicándose.
+ */
+export async function corregirMedioDePago(
+  organizationId: string,
+  paymentId: string,
+  input: { method: MedioDePago; bank: string | null; correctedBy: string }
+): Promise<BillingResult<PaymentDto>> {
+  const db = getDb();
+  const where = scoped(schema.payment.organizationId, organizationId, eq(schema.payment.id, paymentId));
+
+  const rows = await db.select().from(schema.payment).where(where).limit(1);
+  const existing = rows[0];
+  if (!existing) {
+    return { ok: false, status: 404, code: "not_found", message: "Pago no encontrado" };
+  }
+  if (existing.voidedAt) {
+    return { ok: false, status: 409, code: "already_voided", message: "El pago está anulado" };
+  }
+
+  const bank = input.bank?.trim() || null;
+  if (existing.method === input.method && (existing.bank ?? null) === bank) {
+    return { ok: true, data: serializePayment(existing) };
+  }
+
+  const quien = await db
+    .select({ name: schema.user.name })
+    .from(schema.user)
+    .where(eq(schema.user.id, input.correctedBy))
+    .limit(1);
+  const antes = [etiquetaDeMedio(existing.method), existing.bank].filter(Boolean).join(" · ");
+  const despues = [etiquetaDeMedio(input.method), bank].filter(Boolean).join(" · ");
+  const dia = new Date().toISOString().slice(0, 10);
+  const linea = `Medio corregido el ${dia} por ${quien[0]?.name ?? "alguien del equipo"}: ${antes} → ${despues}`;
+
+  const updated = await db
+    .update(schema.payment)
+    .set({
+      method: input.method,
+      bank,
+      notes: existing.notes ? `${existing.notes}\n${linea}` : linea,
+    })
+    .where(where)
     .returning();
 
   return { ok: true, data: serializePayment(updated[0]!) };

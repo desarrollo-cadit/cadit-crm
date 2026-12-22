@@ -88,6 +88,8 @@ const GRANTS = [
   migracion("0110_disciplinas_asignar.sql"),
   // 2026-12-22 — `facturacion.notas` (dirección y administración).
   migracion("0114_notas_de_cobro.sql"),
+  // 2026-12-22 — `cobranza.medio` (dirección y administración).
+  migracion("0115_corregir_medio_de_cobro.sql"),
 ].join("\n");
 
 /**

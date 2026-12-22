@@ -38,6 +38,7 @@ export default async function FacturacionPage({
         puedeFacturar={caps.includes("facturacion.editar")}
         puedeRegistrarCobro={caps.includes("cobranza.registrar")}
         puedeCorregirCobro={caps.includes("cobranza.editar")}
+        puedeCorregirMedio={caps.includes("cobranza.medio")}
         initialTab={leerPestana(tab, PESTANAS_FACTURACION, "pendientes")}
         initialCohortId={grupoInicial}
         puedeConfigurarEmisoras={caps.includes("emisoras.editar")}

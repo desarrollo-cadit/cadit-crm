@@ -28,6 +28,7 @@ export default async function CobrosPage() {
       <CobrosClient
         puedeRegistrar={caps.includes("cobranza.registrar")}
         puedeCorregir={caps.includes("cobranza.editar")}
+        puedeCorregirMedio={caps.includes("cobranza.medio")}
         puedeAnotarRecibo={caps.includes("facturacion.editar")}
         puedeNotas={caps.includes("facturacion.notas")}
       />

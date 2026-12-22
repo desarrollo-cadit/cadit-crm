@@ -155,7 +155,9 @@ describe("SYSTEM_ROLES — la semilla de la fase 4", () => {
     expect(coord?.capabilities).not.toContain("costos.editar");
     // 2026-12-22 — ni dejar notas de cobranza en una venta (`facturacion.notas`).
     expect(coord?.capabilities).not.toContain("facturacion.notas");
-    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(12);
+    // 2026-12-22 — ni corregir el medio de un cobro (`cobranza.medio`).
+    expect(coord?.capabilities).not.toContain("cobranza.medio");
+    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(13);
   });
 
   /**

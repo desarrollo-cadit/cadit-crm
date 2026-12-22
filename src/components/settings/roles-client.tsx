@@ -73,6 +73,7 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "costos.ver": "Ver los costos de un grupo (profesor, material…) y su resultado",
   "costos.editar": "Cargar, corregir y borrar los costos de un grupo",
   "disciplinas.asignar": "Asignar a cada alumno su disciplina en una etapa con ramas",
+  "cobranza.medio": "Corregir el medio de pago y el banco de un cobro ya registrado",
   "facturacion.notas": "Dejar notas de cobranza en una venta (con fecha de promesa opcional)",
 };
 

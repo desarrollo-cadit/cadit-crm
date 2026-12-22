@@ -81,11 +81,13 @@ describe("FR-001 — el rol `administracion` existe y lleva exactamente 4 capaci
     "costos.editar",
     // 2026-12-22 — Deja notas de cobranza en una venta (con promesa opcional).
     "facturacion.notas",
+    // 2026-12-22 — Corrige el medio y el banco de un cobro.
+    "cobranza.medio",
   ];
 
   it("lleva las cuatro de 026, las dos de 040, la de 042 y la de cobranza.registrar, y ni una más", () => {
     expect([...rol!.capabilities].sort()).toEqual([...ESPERADAS_040].sort());
-    expect(rol!.capabilities).toHaveLength(12);
+    expect(rol!.capabilities).toHaveLength(13);
   });
 
   /**
@@ -164,6 +166,8 @@ describe("FR-002/FR-003 — la migración siembra el rol donde falta y no pisa n
       "costos.editar",
       // 2026-12-22 — llega por la 0114.
       "facturacion.notas",
+      // 2026-12-22 — llega por la 0115.
+      "cobranza.medio",
     ]);
     expect([...listas[0]!].sort()).toEqual(
       rol.capabilities.filter((c) => !de040.has(c)).sort()
@@ -783,6 +787,8 @@ describe("FR-007/FR-008 — la vista se gobierna con `cobranza.ver` y se declara
       "costos.editar",
       // 2026-12-22 — dejar notas de cobranza en una venta, tampoco.
       "facturacion.notas",
+      // 2026-12-22 — corregir el medio de un cobro, tampoco.
+      "cobranza.medio",
       // 2026-12-15 — asignar disciplinas de una etapa con ramas, tampoco.
       "disciplinas.asignar",
     ]);

@@ -55,6 +55,8 @@ const POSTERIORES: readonly Capability[] = [
   "disciplinas.asignar",
   // 2026-12-22 — `facturacion.notas`: nació después; administración y dirección.
   "facturacion.notas",
+  // 2026-12-22 — `cobranza.medio`: nació después; administración y dirección.
+  "cobranza.medio",
 ];
 const deEntonces = (caps: readonly Capability[]) =>
   caps.filter((c) => !POSTERIORES.includes(c));
