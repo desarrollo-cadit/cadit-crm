@@ -11,6 +11,7 @@ import {
   empresasVsParticulares,
   evolucionPorCurso,
   ingresosPorCurso,
+  tortaDeIngresos,
   origenDeContacto,
   recompraResumen,
   ventasPorAnio,
@@ -223,8 +224,30 @@ describe("recompraResumen", () => {
   });
 });
 
+describe("tortaDeIngresos", () => {
+  const cursos = [
+    { label: "A", cobrado: 500 },
+    { label: "B", cobrado: 200 },
+    { label: "C", cobrado: 150 },
+    { label: "D", cobrado: 100 },
+    { label: "E", cobrado: 30 },
+    { label: "F", cobrado: 15 },
+    { label: "G", cobrado: 5 },
+  ];
+  it("deja los 5 que más cobraron y junta el resto en «Otros»", () => {
+    const t = tortaDeIngresos(cursos, 1000);
+    expect(t.map((r) => r.label)).toEqual(["A", "B", "C", "D", "E", "Otros"]);
+    expect(t.at(-1)).toMatchObject({ cobrado: 20, porcentaje: 2 });
+    expect(t[0]!.porcentaje).toBe(50);
+  });
+  it("sin cursos de más no hay «Otros»; sin total no hay torta", () => {
+    expect(tortaDeIngresos(cursos.slice(0, 2), 700).map((r) => r.label)).toEqual(["A", "B"]);
+    expect(tortaDeIngresos(cursos, 0)).toEqual([]);
+  });
+});
+
 describe("ingresosPorCurso", () => {
-  it("por moneda, el que más cobró primero, top 10", () => {
+  it("por moneda, el que más cobró primero, con el total de la moneda", () => {
     expect(
       ingresosPorCurso([
         { courseName: "ARQ", currency: "UYU", amount: 100 },
@@ -235,12 +258,13 @@ describe("ingresosPorCurso", () => {
     ).toEqual([
       {
         currency: "UYU",
+        total: 450,
         cursos: [
           { label: "MEP", cobrado: 300 },
           { label: "ARQ", cobrado: 150 },
         ],
       },
-      { currency: "USD", cursos: [{ label: "ARQ", cobrado: 10 }] },
+      { currency: "USD", total: 10, cursos: [{ label: "ARQ", cobrado: 10 }] },
     ]);
   });
 });

@@ -259,10 +259,35 @@ export function recompraResumen(
  * 10. Ingresos cobrados por curso (solo con `cobranza.ver`)
  * ============================================================ */
 
-/** Por moneda (nunca se suman monedas distintas), el curso que más cobró primero, top 10. */
+export const REBANADAS_DE_TORTA = 5;
+
+/**
+ * Las rebanadas de una torta de ingresos: los `max` cursos que más cobraron y el
+ * resto junto en «Otros» (una torta de diez gajos no se lee). El porcentaje sale
+ * del total de la MISMA moneda; sin total no hay rebanadas.
+ */
+export function tortaDeIngresos(
+  cursos: readonly { label: string; cobrado: number }[],
+  total: number,
+  max = REBANADAS_DE_TORTA
+): { label: string; cobrado: number; porcentaje: number }[] {
+  if (total <= 0) return [];
+  const positivos = cursos.filter((c) => c.cobrado > 0);
+  const top = positivos.slice(0, max);
+  const resto = positivos.slice(max).reduce((s, c) => s + c.cobrado, 0);
+  const filas = resto > 0 ? [...top, { label: OTROS, cobrado: resto }] : top;
+  return filas.map((c) => ({ ...c, porcentaje: (c.cobrado / total) * 100 }));
+}
+
+/**
+ * Por moneda (nunca se suman monedas distintas), el curso que más cobró primero.
+ * Trae TODOS los cursos con cobros y el total de la moneda: la tabla y la torta
+ * arman su propio top y «Otros», y el curso más cursado se busca por nombre sin
+ * que un recorte lo deje afuera.
+ */
 export function ingresosPorCurso(
   pagos: readonly { courseName: string; currency: string; amount: number }[]
-): { currency: string; cursos: { label: string; cobrado: number }[] }[] {
+): { currency: string; total: number; cursos: { label: string; cobrado: number }[] }[] {
   const porMoneda = new Map<string, Map<string, number>>();
   for (const p of pagos) {
     const m = porMoneda.get(p.currency) ?? new Map<string, number>();
@@ -271,9 +296,9 @@ export function ingresosPorCurso(
   }
   return [...porMoneda.entries()].map(([currency, m]) => ({
     currency,
+    total: [...m.values()].reduce((s, n) => s + n, 0),
     cursos: [...m.entries()]
       .map(([label, cobrado]) => ({ label, cobrado }))
-      .sort((a, b) => b.cobrado - a.cobrado || a.label.localeCompare(b.label, "es"))
-      .slice(0, TOP),
+      .sort((a, b) => b.cobrado - a.cobrado || a.label.localeCompare(b.label, "es")),
   }));
 }

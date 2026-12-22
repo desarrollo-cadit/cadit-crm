@@ -6,9 +6,12 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -17,6 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCssVar } from "@/components/use-css-var";
 import { cn, formatAmount } from "@/lib/utils";
+import { tortaDeIngresos } from "@/lib/reportes";
 import type { ReportesDto } from "@/server/reportes";
 
 /**
@@ -58,6 +62,7 @@ const RESPALDO = "currentColor";
 
 /** Los colores que Recharts necesita como valor (no acepta clases). */
 function useTema() {
+  const neutro = useCssVar("--border-strong", RESPALDO);
   const series = [
     useCssVar("--chart-1", RESPALDO),
     useCssVar("--chart-2", RESPALDO),
@@ -76,7 +81,7 @@ function useTema() {
     cursor: { fill: grilla, opacity: 0.4 },
   };
   const tick = { fontSize: 11, fill: texto2 };
-  return { series, grilla, tick, tooltip, fondo };
+  return { series, grilla, tick, tooltip, fondo, neutro };
 }
 
 export function ReportsPanel() {
@@ -141,6 +146,7 @@ export function ReportsPanel() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <CursosMasCursados data={d} />
+        {d?.ingresosPorCurso && <TortaDeIngresos ingresos={d.ingresosPorCurso} />}
         <AlumnosPorPeriodo data={d} />
         <VentasPorAnio data={d} />
         <EmpresasVsParticulares data={d} />
@@ -275,6 +281,13 @@ type ConDatos = { data: ReportesDto | null };
 function CursosMasCursados({ data }: ConDatos) {
   const [gratuitos, setGratuitos] = useState(false);
   const filas = (gratuitos ? data?.cursosMasCursados.conGratuitos : data?.cursosMasCursados.sinGratuitos) ?? [];
+  // El primero que no es «Otros»; sus ingresos solo viajan con `cobranza.ver`.
+  const masCursado = filas.find((f) => f.label !== "Otros") ?? null;
+  const ingresosDelMasCursado = masCursado
+    ? (data?.ingresosPorCurso ?? [])
+        .map((m) => ({ currency: m.currency, cobrado: m.cursos.find((c) => c.label === masCursado.label)?.cobrado ?? 0 }))
+        .filter((m) => m.cobrado > 0)
+    : [];
   return (
     <Tarjeta
       titulo="Cursos más cursados"
@@ -294,6 +307,19 @@ function CursosMasCursados({ data }: ConDatos) {
       }
       tabla={<Tabla columnas={["Curso", "Cursadas"]} filas={filas.map((f) => [f.label, f.cursadas])} />}
     >
+      {masCursado && (
+        <p className="rounded-md bg-subtle px-3 py-2 text-sm">
+          <span className="text-muted-foreground">El más cursado: </span>
+          <span className="font-semibold">{masCursado.label}</span>
+          <span className="text-muted-foreground"> · {masCursado.cursadas} cursadas</span>
+          {ingresosDelMasCursado.length > 0 && (
+            <span className="block text-xs text-muted-foreground">
+              Ingresos cobrados de este curso en el período:{" "}
+              {ingresosDelMasCursado.map((i) => formatAmount(i.cobrado, i.currency)).join(" · ")}
+            </span>
+          )}
+        </p>
+      )}
       <BarrasHorizontales filas={filas.map((f) => ({ label: f.label, n: f.cursadas }))} valor="Cursadas" />
     </Tarjeta>
   );
@@ -534,6 +560,84 @@ function Recompra({ data }: ConDatos) {
           filas={r.pares.map((p) => [p.fromName, p.toName, p.personas])}
         />
       )}
+    </Tarjeta>
+  );
+}
+
+/** Qué parte de lo cobrado aporta cada curso (por moneda: no se mezclan). */
+function TortaDeIngresos({ ingresos }: { ingresos: NonNullable<ReportesDto["ingresosPorCurso"]> }) {
+  const t = useTema();
+  const [moneda, setMoneda] = useState(ingresos[0]?.currency ?? "");
+  const actual = ingresos.find((i) => i.currency === moneda) ?? ingresos[0];
+  const rebanadas = actual ? tortaDeIngresos(actual.cursos, actual.total) : [];
+  const color = (i: number, label: string) => (label === "Otros" ? t.neutro : t.series[i % t.series.length]);
+  const moneda$ = actual?.currency ?? "UYU";
+  return (
+    <Tarjeta
+      titulo="Ingresos por curso"
+      descripcion="Qué parte de lo cobrado en el período viene de cada curso, por moneda."
+      cargando={false}
+      vacio={rebanadas.length === 0}
+      acciones={
+        ingresos.length > 1 ? (
+          <div className="flex gap-1" role="group" aria-label="Moneda de la torta">
+            {ingresos.map((i) => (
+              <button
+                key={i.currency}
+                type="button"
+                aria-pressed={i.currency === actual?.currency}
+                onClick={() => setMoneda(i.currency)}
+                className={cn(
+                  "rounded border px-2 py-0.5 text-xs",
+                  i.currency === actual?.currency ? "border-primary font-medium" : "text-muted-foreground"
+                )}
+              >
+                {i.currency}
+              </button>
+            ))}
+          </div>
+        ) : null
+      }
+      tabla={
+        <Tabla
+          columnas={["Curso", "Cobrado", "%"]}
+          filas={rebanadas.map((r) => [r.label, formatAmount(r.cobrado, moneda$), `${r.porcentaje.toFixed(1)} %`])}
+        />
+      }
+    >
+      {rebanadas[0] && (
+        <p className="rounded-md bg-subtle px-3 py-2 text-sm">
+          <span className="text-muted-foreground">El que más ingresa: </span>
+          <span className="font-semibold">{rebanadas[0].label}</span>
+          <span className="text-muted-foreground">
+            {" "}
+            · {formatAmount(rebanadas[0].cobrado, moneda$)} ({rebanadas[0].porcentaje.toFixed(0)} % de {formatAmount(actual?.total ?? 0, moneda$)})
+          </span>
+        </p>
+      )}
+      <div className="h-64">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={rebanadas}
+              dataKey="cobrado"
+              nameKey="label"
+              innerRadius="45%"
+              outerRadius="80%"
+              paddingAngle={1}
+              stroke={t.fondo}
+              label={({ percent }) => `${((percent ?? 0) * 100).toFixed(0)} %`}
+              labelLine={false}
+            >
+              {rebanadas.map((r, i) => (
+                <Cell key={r.label} fill={color(i, r.label)} />
+              ))}
+            </Pie>
+            <Tooltip {...t.tooltip} formatter={(v, nombre) => [formatAmount(Number(v), moneda$), String(nombre)]} />
+            <Legend wrapperStyle={{ fontSize: 12 }} />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
     </Tarjeta>
   );
 }

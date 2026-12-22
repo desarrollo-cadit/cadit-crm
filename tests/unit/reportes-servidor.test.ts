@@ -61,7 +61,7 @@ describe("reportesDeLaOrganizacion", () => {
     const r = await reportesDeLaOrganizacion("org_1", { desde: null, hasta: null }, { conIngresos: true });
     if (!r.ok) throw new Error(r.message);
     expect(desde).toContain("payment");
-    expect(r.reportes.ingresosPorCurso).toEqual([{ currency: "UYU", cursos: [{ label: "ARQ", cobrado: 500 }] }]);
+    expect(r.reportes.ingresosPorCurso).toEqual([{ currency: "UYU", total: 500, cursos: [{ label: "ARQ", cobrado: 500 }] }]);
   });
 
   it("cuenta las empresas excluidas para avisarlo", async () => {
