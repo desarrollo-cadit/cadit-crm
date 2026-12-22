@@ -41,6 +41,7 @@ export default async function FacturacionPage({
         initialTab={leerPestana(tab, PESTANAS_FACTURACION, "pendientes")}
         initialCohortId={grupoInicial}
         puedeConfigurarEmisoras={caps.includes("emisoras.editar")}
+        puedeNotas={caps.includes("facturacion.notas")}
       />
     </div>
   );

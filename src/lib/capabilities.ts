@@ -222,6 +222,15 @@ export const CAPABILITIES = [
    * (que tiene todas) y Coordinación. El dueño la reparte desde /settings/roles.
    */
   "disciplinas.asignar",
+  /**
+   * 2026-12-22 — NOTAS DE COBRANZA de una venta (Facturación y Cobros): dejar
+   * escrito lo acordado con quien paga («pagará en 2 facturas, una en marzo»),
+   * con una fecha de promesa opcional que avisa por correo el día que vence.
+   * Leerlas pide `cobranza.ver`; escribir, resolver y borrar, esta. De fábrica
+   * Dirección (que tiene todas) y Administración, que es quien cobra; el dueño
+   * la reparte desde /settings/roles.
+   */
+  "facturacion.notas",
 ] as const;
 
 export type Capability = (typeof CAPABILITIES)[number];
@@ -334,6 +343,9 @@ const sinCostos = (c: Capability) => c !== "costos.ver" && c !== "costos.editar"
 /** 2026-12-15 — Asignar disciplinas es de Dirección y Coordinación; Soporte no la recibe. */
 const sinDisciplinas = (c: Capability) => c !== "disciplinas.asignar";
 
+/** 2026-12-22 — Las notas de cobranza son de Administración y de Dirección (que tiene todas). */
+const sinNotasDeCobro = (c: Capability) => c !== "facturacion.notas";
+
 /**
  * 2026-10-26 (decisión del dueño) — Coordinación no asigna ni quita
  * licencias: es tarea de soporte. Las sigue viendo en el roster.
@@ -373,7 +385,8 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinObjetivos(c) &&
       sinAvisosDeCobro(c) &&
       sinCostos(c) &&
-      sinDisciplinas(c)
+      sinDisciplinas(c) &&
+      sinNotasDeCobro(c)
     ),
 };
 
@@ -421,7 +434,8 @@ export const SYSTEM_ROLES: readonly {
         sinEmisoras(c) &&
         sinObjetivos(c) &&
         sinAvisosDeCobro(c) &&
-        sinCostos(c)
+        sinCostos(c) &&
+        sinNotasDeCobro(c)
       ),
   },
   {
@@ -444,7 +458,8 @@ export const SYSTEM_ROLES: readonly {
         sinObjetivos(c) &&
         sinAvisosDeCobro(c) &&
         sinCostos(c) &&
-        sinDisciplinas(c)
+        sinDisciplinas(c) &&
+        sinNotasDeCobro(c)
       ),
   },
   /**
@@ -501,6 +516,8 @@ export const SYSTEM_ROLES: readonly {
       // 2026-12-03 — Carga las facturas de los proveedores: el profesor, el material…
       "costos.ver",
       "costos.editar",
+      // 2026-12-22 — Deja notas de cobranza en una venta, con fecha de promesa opcional.
+      "facturacion.notas",
     ],
   },
   /**

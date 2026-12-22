@@ -153,7 +153,9 @@ describe("SYSTEM_ROLES — la semilla de la fase 4", () => {
     // 2026-12-03 — ni ver ni cargar los costos de un grupo (`costos.ver` / `costos.editar`).
     expect(coord?.capabilities).not.toContain("costos.ver");
     expect(coord?.capabilities).not.toContain("costos.editar");
-    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(11);
+    // 2026-12-22 — ni dejar notas de cobranza en una venta (`facturacion.notas`).
+    expect(coord?.capabilities).not.toContain("facturacion.notas");
+    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(12);
   });
 
   /**

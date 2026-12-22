@@ -447,8 +447,13 @@ export async function runInternalNoticesForOrg(organizationId: string, now = new
           // Ni las personas sin disciplina en una etapa con ramas (T-7).
           n += await (await import("@/server/avisos-disciplinas")).runDisciplinasNoticesForOrg(organizationId, now);
         } finally {
-          // Ni los recordatorios de seguimiento del día (08:00, solo al autor).
-          n += await (await import("@/server/recordatorios-aviso")).runReminderNoticesForOrg(organizationId, now);
+          try {
+            // Ni los recordatorios de seguimiento del día (08:00, solo al autor).
+            n += await (await import("@/server/recordatorios-aviso")).runReminderNoticesForOrg(organizationId, now);
+          } finally {
+            // Ni las promesas de pago del día (08:00, a quienes reciben los avisos de cobranza).
+            n += await (await import("@/server/notas-de-cobro-aviso")).runNotaNoticesForOrg(organizationId, now);
+          }
         }
       }
     }

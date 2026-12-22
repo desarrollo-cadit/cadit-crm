@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, HandCoins, Printer } from "lucide-react";
 import { imprimirListado } from "@/lib/listado-imprimible";
 import { listadoDeCobros } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
+import { BillingNotes } from "@/components/cohorts/billing-notes";
 import {
   Buscador,
   Desplegable,
@@ -63,10 +64,13 @@ export function CobrosClient({
   puedeRegistrar,
   puedeCorregir,
   puedeAnotarRecibo,
+  puedeNotas = false,
 }: {
   puedeRegistrar: boolean;
   puedeCorregir: boolean;
   puedeAnotarRecibo: boolean;
+  /** `facturacion.notas`: escribir notas de cobranza en la venta. */
+  puedeNotas?: boolean;
 }) {
   const [filas, setFilas] = useState<FilaDeCobro[] | null>(null);
   const [error, setError] = useState(false);
@@ -383,6 +387,9 @@ export function CobrosClient({
                                 puedeAnotarRecibo={puedeAnotarRecibo}
                                 onChanged={() => void cargar()}
                               />
+                              <div className="mt-3">
+                                <BillingNotes enrollmentId={f.ventaId} puedeEscribir={puedeNotas} />
+                              </div>
                             </TableCell>
                           </TableRow>
                         )}

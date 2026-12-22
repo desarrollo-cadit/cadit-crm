@@ -799,6 +799,13 @@
       "when": 1796391547119,
       "tag": "0113_baja_de_inscripcion",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796391547120,
+      "tag": "0114_notas_de_cobro",
+      "breakpoints": true
     }
   ]
 }

@@ -286,6 +286,9 @@ export const CATALOGO = [
   v("cobranza-corregir", "Administración", "Corregir y anular pagos", "staff", ["cobranza.editar"],
     ["/contacts/[id]/legajo"],
     "Anular un pago mal cargado, corregir una cuota, avisos a Administración."),
+  v("facturacion-notas", "Administración", "Notas de cobranza y promesas de pago", "staff", ["facturacion.notas"],
+    ["/facturacion", "/cobros"],
+    "Dejar una nota en una venta («pagará en 2 facturas, una en marzo»), con una fecha de promesa opcional que avisa por correo el día que vence; marcarla cumplida o borrarla."),
 
   /* ===================== Ajustes ===================== */
   v("ajustes-inicio", "Ajustes", "Ajustes: a dónde entra cada rol", "staff", ["configuracion.editar"],

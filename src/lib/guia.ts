@@ -282,6 +282,11 @@ export const GUIA_CAPACIDADES: Record<Capability, EntradaGuia> = {
     que: "asignar a cada alumno de una especialización a una de las disciplinas (ramas paralelas) de una etapa, o sacarlo de ella. Por defecto la tienen Dirección y Coordinación: se le puede dar a otro rol desde Roles",
     donde: "/academico",
   },
+  // 2026-12-22 — Notas de cobranza de una venta.
+  "facturacion.notas": {
+    que: "dejar notas de cobranza en una venta de Facturación o Cobros («pagará en 2 facturas, una en marzo»), con una fecha de promesa opcional: el día que vence, quienes reciben los avisos de cobranza reciben un correo. Hace falta además ver cobranza. Por defecto la tienen Dirección y Administración: se le puede dar a otro rol desde Roles",
+    donde: "/facturacion",
+  },
 };
 
 /**

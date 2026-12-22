@@ -13,8 +13,10 @@ const journal = JSON.parse(readFileSync(path.join(process.cwd(), "drizzle", "met
 };
 
 describe("0111 — aviso de disciplinas sin asignar", () => {
-  it("el CHECK de tipos nombra TODOS los tipos del código", () => {
-    const check = sql.slice(sql.indexOf("staff_notice_kind_valid"), sql.indexOf("staff_notice_subject_valid"));
+  it("el CHECK de tipos nombra TODOS los tipos del código (la última migración que lo reescribe)", () => {
+    // 0111 dejó de nombrarlos todos cuando nació `nota_de_cobro` (0114): la vigente es la última.
+    const ultima = readFileSync(path.join(process.cwd(), "drizzle", "0114_notas_de_cobro.sql"), "utf8");
+    const check = ultima.slice(ultima.indexOf("staff_notice_kind_valid"), ultima.indexOf("staff_notice_subject_valid"));
     for (const k of STAFF_NOTICE_KINDS) expect(check, k).toContain(`'${k}'`);
   });
 

@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight, Download, Printer, Receipt } from "lucide-re
 import { imprimirListado } from "@/lib/listado-imprimible";
 import { listadoDeFacturacion } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
+import { BillingNotes } from "@/components/cohorts/billing-notes";
 import { CobroContadoDialog, type CobroDeContado } from "@/components/cobros/cobro-contado-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,7 @@ export function FacturacionClient({
   initialTab = "pendientes",
   initialCohortId = null,
   puedeConfigurarEmisoras = false,
+  puedeNotas = false,
 }: {
   puedeFacturar: boolean;
   /** `cobranza.registrar`: armar el plan y registrar pagos desde la venta. */
@@ -136,6 +138,8 @@ export function FacturacionClient({
   initialCohortId?: string | null;
   /** `emisoras.editar`: ofrecer el enlace a la pantalla donde se cargan nuestras empresas. */
   puedeConfigurarEmisoras?: boolean;
+  /** `facturacion.notas`: escribir notas de cobranza (con promesa opcional) en la venta. */
+  puedeNotas?: boolean;
 }) {
   const [estado, setEstado] = usePestanaEnUrl<EstadoFacturacion>(initialTab);
   const [filas, setFilas] = useState<FilaFacturacion[]>([]);
@@ -761,6 +765,9 @@ export function FacturacionClient({
                 puedeAnotarRecibo={puedeFacturar}
                 onChanged={refrescarCobro}
               />
+              <div className="mt-3">
+                <BillingNotes enrollmentId={f.enrollmentId} puedeEscribir={puedeNotas} />
+              </div>
             </TableCell>
           </TableRow>
         )}
@@ -1222,6 +1229,9 @@ export function FacturacionClient({
                               puedeAnotarRecibo={puedeFacturar}
                               onChanged={refrescarCobro}
                             />
+                            <div className="mt-3">
+                              <BillingNotes enrollmentId={b.venta.titularId} puedeEscribir={puedeNotas} />
+                            </div>
                           </TableCell>
                         </TableRow>
                       )}

@@ -29,6 +29,7 @@ export default async function CobrosPage() {
         puedeRegistrar={caps.includes("cobranza.registrar")}
         puedeCorregir={caps.includes("cobranza.editar")}
         puedeAnotarRecibo={caps.includes("facturacion.editar")}
+        puedeNotas={caps.includes("facturacion.notas")}
       />
     </div>
   );
