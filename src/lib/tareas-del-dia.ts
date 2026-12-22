@@ -407,8 +407,12 @@ export function tareasDeConfirmacion(
 
 /* ============================================================ 3. facturar */
 
-/** Desde cuántos días ANTES del inicio (el aviso de T-7) y hasta cuántos DESPUÉS. */
-export const VENTANA_DE_FACTURACION = { antes: 7, despues: 30 } as const;
+/**
+ * Desde cuántos días ANTES del inicio aparece (el aviso de T-7). Hacia atrás NO
+ * hay tope: una venta sin factura de un grupo que empezó hace meses sigue
+ * pendiente (es la misma regla de la pantalla de Facturación) y no se esconde.
+ */
+export const VENTANA_DE_FACTURACION = { antes: 7 } as const;
 
 /** Una venta: la bandeja no muestra montos (solo el de 0 la saca de la lista). */
 export type VentaParaFacturar = {
@@ -427,9 +431,10 @@ export type VentaParaFacturar = {
 /**
  * Las ventas que la pantalla de Facturación muestra en Pendientes (`enLaVista`,
  * que es `pendienteDeFacturar` — la regla del aviso de T-7/T-2), agrupadas
- * por grupo. Solo los grupos que empiezan en los próximos 7 días o empezaron
- * hace menos de 30: lo de hace meses ya es otra conversación, y está en la
- * pantalla. Sin un solo monto.
+ * por grupo: los que empiezan en los próximos 7 días y todos los que ya
+ * empezaron, por viejos que sean (hasta 2026-12-22 había un tope de 30 días y
+ * lo anterior desaparecía de la bandeja aunque siguiera sin facturar). Sin un
+ * solo monto.
  */
 export function tareasDeFacturacion(
   ventas: readonly VentaParaFacturar[],
@@ -440,7 +445,7 @@ export function tareasDeFacturacion(
     if (!enLaVista(v, "pendientes")) continue;
     const faltan = diasHastaElInicio(v.startDate, reloj.now, reloj.timeZone);
     if (faltan === null) continue;
-    if (faltan > VENTANA_DE_FACTURACION.antes || faltan < -VENTANA_DE_FACTURACION.despues) continue;
+    if (faltan > VENTANA_DE_FACTURACION.antes) continue;
     const previo = porGrupo.get(v.cohortId);
     if (previo) previo.n += 1;
     else porGrupo.set(v.cohortId, { venta: v, faltan, n: 1 });

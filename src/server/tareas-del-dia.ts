@@ -422,7 +422,6 @@ async function ventasSinFactura(organizationId: string, now: Date) {
         schema.enrollment.organizationId,
         organizationId,
         isNull(schema.enrollment.parentEnrollmentId),
-        gte(schema.cohort.startDate, new Date(now.getTime() - (VENTANA_DE_FACTURACION.despues + 1) * DIA_MS)),
         lte(schema.cohort.startDate, new Date(now.getTime() + (VENTANA_DE_FACTURACION.antes + 1) * DIA_MS))
       )
     );

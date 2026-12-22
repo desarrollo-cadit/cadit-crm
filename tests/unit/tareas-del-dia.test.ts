@@ -349,9 +349,11 @@ describe("tareasDeFacturacion — pendienteDeFacturar, agrupado por grupo y SIN 
     ).toEqual([]);
   });
 
-  it("ventana: de 30 días después del inicio a 7 antes; empezado o a ≤2 días es alta", () => {
+  it("ventana: hasta 7 días antes del inicio, sin tope hacia atrás; empezado o a ≤2 días es alta", () => {
     expect(tareasDeFacturacion([venta({ startDate: dia("2026-11-03") })], reloj)).toEqual([]);
-    expect(tareasDeFacturacion([venta({ startDate: dia("2026-09-20") })], reloj)).toEqual([]);
+    // Un grupo que empezó hace meses y sigue sin facturar NO desaparece de la bandeja.
+    const [viejo] = tareasDeFacturacion([venta({ startDate: dia("2026-05-04") })], reloj);
+    expect(viejo).toMatchObject({ ruleId: "facturar", urgencia: "alta" });
     const [empezado] = tareasDeFacturacion([venta({ startDate: dia("2026-10-01") })], reloj);
     expect(empezado?.urgencia).toBe("alta");
     expect(empezado?.detalle).toBe("1 inscripción sin factura · ya empezó");
