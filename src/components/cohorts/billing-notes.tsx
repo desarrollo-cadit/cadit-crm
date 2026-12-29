@@ -19,9 +19,12 @@ import { cuandoVenceDesde, fechaDeRecordatorio } from "@/lib/recordatorios";
 export function BillingNotes({
   enrollmentId,
   puedeEscribir = false,
+  onChanged,
 }: {
   enrollmentId: string;
   puedeEscribir?: boolean;
+  /** Called after a note is added, resolved, reopened or deleted, so a list showing the notes can refresh. */
+  onChanged?: () => void;
 }) {
   const [notes, setNotes] = useState<NotaDeCobroDto[]>([]);
   const [today, setToday] = useState("");
@@ -66,6 +69,7 @@ export function BillingNotes({
     setBody("");
     setDueDate("");
     void refetch();
+    onChanged?.();
   }
 
   async function change(id: string, action: "hecho" | "reabrir" | "eliminar") {
@@ -77,6 +81,7 @@ export function BillingNotes({
     }).catch(() => null);
     if (!res?.ok) notify.error(await readError(res, "No se pudo actualizar la nota"));
     void refetch();
+    onChanged?.();
   }
 
   if (loading) return <Skeleton className="h-8 w-full" />;

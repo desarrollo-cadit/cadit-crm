@@ -158,6 +158,36 @@ export type VentaDeEmpresaDeFila = {
   cobro: ResumenDeCobro;
 };
 
+/** Una nota de cobranza tal como la muestra la tabla (solo lectura; se edita en el panel de la venta). */
+export type NotaDeFila = {
+  body: string;
+  /** `AAAA-MM-DD` de la promesa, o `null` si es una nota sin fecha. */
+  dueDate: string | null;
+  createdAt: string;
+  authorName: string | null;
+  /** La promesa ya se dio por cumplida. */
+  cumplida: boolean;
+  /** Promesa pendiente cuyo día ya llegó o pasó (en la zona de la organización). */
+  vencida: boolean;
+};
+
+/** A promise is overdue when it is still pending and its day (`AAAA-MM-DD`) is today or earlier. */
+export function promesaVencida(dueDate: string | null, cumplida: boolean, hoy: string): boolean {
+  return dueDate !== null && !cumplida && dueDate <= hoy;
+}
+
+/** Primero las promesas pendientes (la más próxima arriba) y después el resto, lo más nuevo primero. */
+export function ordenarNotasDeFila(notas: readonly NotaDeFila[]): NotaDeFila[] {
+  const pendiente = (n: NotaDeFila) => n.dueDate !== null && !n.cumplida;
+  return [...notas].sort((a, b) => {
+    const pa = pendiente(a);
+    const pb = pendiente(b);
+    if (pa !== pb) return pa ? -1 : 1;
+    if (pa && pb && a.dueDate !== b.dueDate) return (a.dueDate as string) < (b.dueDate as string) ? -1 : 1;
+    return a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0;
+  });
+}
+
 export type FilaFacturacion = {
   enrollmentId: string;
   contactId: string;
@@ -197,6 +227,8 @@ export type FilaFacturacion = {
   cobro: ResumenDeCobro;
   /** `null` = se cobra por sí misma (el caso de siempre). */
   venta: VentaDeEmpresaDeFila | null;
+  /** Notas de cobranza de la venta (de la titular, si es de empresa). Opcional: solo las manda el listado del servidor. */
+  notas?: NotaDeFila[];
 };
 
 export type FiltrosFacturacion = {

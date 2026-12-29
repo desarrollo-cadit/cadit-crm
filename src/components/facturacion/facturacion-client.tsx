@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Download, Printer, Receipt } from "lucide-react";
+import { Building2, ChevronDown, ChevronRight, Download, Printer, Receipt, User } from "lucide-react";
+import { NotasPopover } from "@/components/facturacion/notas-popover";
 import { imprimirListado } from "@/lib/listado-imprimible";
 import { listadoDeFacturacion } from "@/lib/listados-de-impresion";
 import { BillingPanel } from "@/components/cohorts/billing-panel";
@@ -102,8 +103,8 @@ const OPCION_DE_EMPRESA: Record<FiltrosFacturacion["empresa"], string> = {
   sin: "Solo sin empresa",
 };
 
-/** Alumno, curso, inicio, vendedor, monto, empresa, cobro, fecha de factura, emisora, factura. */
-const COLUMNAS = 11;
+/** Tipo, alumno, curso, inicio, confirmación, vendedor, monto, empresa, cobro, notas, fecha de factura, emisora, factura. */
+const COLUMNAS = 13;
 
 const FILTROS_INICIALES: FiltrosFacturacion = {
   cohortId: null,
@@ -610,10 +611,36 @@ export function FacturacionClient({
     return (
       <>
       <TableRow key={f.enrollmentId} className="hover:bg-subtle">
+                            <TableCell className="w-10 px-2 text-center">
+                              {f.empresa ? (
+                                <span
+                                  className="inline-flex text-primary"
+                                  title={`Factura a la empresa ${f.empresa.razonSocial}`}
+                                  role="img"
+                                  aria-label={`Factura a la empresa ${f.empresa.razonSocial}`}
+                                >
+                                  <Building2 className="h-4 w-4" aria-hidden />
+                                </span>
+                              ) : (
+                                <span
+                                  className="inline-flex text-muted-foreground"
+                                  title="Factura a nombre del alumno"
+                                  role="img"
+                                  aria-label="Factura a nombre del alumno"
+                                >
+                                  <User className="h-4 w-4" aria-hidden />
+                                </span>
+                              )}
+                            </TableCell>
                             <TableCell className="font-medium">
                               <Link href={`/contacts/${f.contactId}`} className="hover:underline">
                                 <Resaltado texto={f.alumno} busqueda={busqueda} />
                               </Link>
+                              {f.cedula && (
+                                <span className="block text-xs font-normal tabular-nums text-muted-foreground">
+                                  CI <Resaltado texto={f.cedula} busqueda={busqueda} />
+                                </span>
+                              )}
                             </TableCell>
                             <TableCell>
                               <span>
@@ -672,6 +699,9 @@ export function FacturacionClient({
                               )}
                             </TableCell>
                             <TableCell>{celdaDeCobro(f, ventaEnBloque)}</TableCell>
+                            <TableCell className="text-center">
+                              <NotasPopover notas={f.notas ?? []} />
+                            </TableCell>
                             <TableCell className="text-xs">{celdaDeFecha(f)}</TableCell>
                             <TableCell className="text-xs">{celdaDeEmisora(f)}</TableCell>
                             <TableCell>
@@ -771,7 +801,7 @@ export function FacturacionClient({
                 onChanged={refrescarCobro}
               />
               <div className="mt-3">
-                <BillingNotes enrollmentId={f.enrollmentId} puedeEscribir={puedeNotas} />
+                <BillingNotes enrollmentId={f.enrollmentId} puedeEscribir={puedeNotas} onChanged={refrescarCobro} />
               </div>
               <div className="mt-3">
                 <CreditNotes
@@ -804,10 +834,25 @@ export function FacturacionClient({
     const alumnosVisibles = alumnosDelBloqueVisibles(b.clave, gruposAbiertos, busqueda);
     return (
       <TableRow className="bg-subtle hover:bg-subtle">
-        <TableCell colSpan={COLUMNAS - 1} className="text-sm">
+        <TableCell className="w-10 px-2 text-center align-top">
+          <span
+            className="inline-flex text-primary"
+            title={`Factura a la empresa ${b.empresa.razonSocial}`}
+            role="img"
+            aria-label={`Factura a la empresa ${b.empresa.razonSocial}`}
+          >
+            <Building2 className="h-4 w-4" aria-hidden />
+          </span>
+        </TableCell>
+        <TableCell colSpan={COLUMNAS - 2} className="text-sm">
           <span className="font-medium">
             <Resaltado texto={b.empresa.razonSocial} busqueda={busqueda} />
           </span>
+          {b.venta && (
+            <span className="ml-1 inline-block align-middle">
+              <NotasPopover notas={b.filas[0]?.notas ?? []} />
+            </span>
+          )}
           <span className="text-muted-foreground">
             {" "}
             ·{" "}
@@ -1211,6 +1256,12 @@ export function FacturacionClient({
             <Table conScroll>
               <TableHeader fijo>
                 <TableRow className="hover:bg-transparent">
+                  <TableHead className="w-10 px-2 text-center">
+                    <span className="sr-only">Facturada a</span>
+                    <span aria-hidden title="Facturada a una empresa o a un alumno">
+                      Tipo
+                    </span>
+                  </TableHead>
                   <TableHead>Alumno</TableHead>
                   <TableHead>Curso y grupo</TableHead>
                   <TableHead>Inicio</TableHead>
@@ -1219,6 +1270,7 @@ export function FacturacionClient({
                   <TableHead className="text-right">Monto</TableHead>
                   <TableHead>Empresa</TableHead>
                   <TableHead>Cobro</TableHead>
+                  <TableHead className="text-center">Notas</TableHead>
                   <TableHead>Fecha de factura</TableHead>
                   <TableHead>Empresa emisora</TableHead>
                   <TableHead>Factura</TableHead>
@@ -1244,7 +1296,7 @@ export function FacturacionClient({
                               onChanged={refrescarCobro}
                             />
                             <div className="mt-3">
-                              <BillingNotes enrollmentId={b.venta.titularId} puedeEscribir={puedeNotas} />
+                              <BillingNotes enrollmentId={b.venta.titularId} puedeEscribir={puedeNotas} onChanged={refrescarCobro} />
                             </div>
                             <div className="mt-3">
                               <CreditNotes

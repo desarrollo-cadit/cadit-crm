@@ -8,8 +8,11 @@ import {
   condicionDePago,
   enLaVista,
   normalizarNumero,
+  ordenarNotasDeFila,
+  promesaVencida,
   resumenDeCobro,
   type EstadoFacturacion,
+  type NotaDeFila,
   type FilaFacturacion,
   type VentaDeEmpresaDeFila,
 } from "@/lib/facturacion";
@@ -261,6 +264,40 @@ export async function listarFacturacion(
   const cuotasDe = Map.groupBy(cuotas, (c) => c.enrollmentId);
   const pagosDe = Map.groupBy(pagos, (p) => p.enrollmentId);
   const ahora = new Date();
+
+  // Notas de cobranza: una consulta en lote para toda la lista. Cuelgan de la
+  // inscripción que se ve en la fila (la titular, en una venta de empresa).
+  const notasRows =
+    ids.length === 0
+      ? []
+      : await getDb()
+          .select({
+            enrollmentId: schema.billingNote.enrollmentId,
+            body: schema.billingNote.body,
+            dueDate: schema.billingNote.dueDate,
+            createdAt: schema.billingNote.createdAt,
+            doneAt: schema.billingNote.doneAt,
+            authorName: schema.user.name,
+          })
+          .from(schema.billingNote)
+          .leftJoin(schema.user, eq(schema.billingNote.authorUserId, schema.user.id))
+          .where(scoped(schema.billingNote.organizationId, organizationId, inArray(schema.billingNote.enrollmentId, ids)));
+  const hoy = notasRows.length === 0 ? "" : hoyEnZona(ahora, await organizationTimezone(organizationId));
+  const notasDe = new Map<string, NotaDeFila[]>();
+  for (const n of notasRows) {
+    const lista = notasDe.get(n.enrollmentId) ?? [];
+    lista.push({
+      body: n.body,
+      dueDate: n.dueDate,
+      createdAt: n.createdAt.toISOString(),
+      authorName: n.authorName ?? null,
+      cumplida: n.doneAt !== null,
+      vencida: promesaVencida(n.dueDate, n.doneAt !== null, hoy),
+    });
+    notasDe.set(n.enrollmentId, lista);
+  }
+  const notasDeFila = (r: (typeof enVista)[number]) =>
+    ordenarNotasDeFila(notasDe.get(r.billingEnrollmentId ?? r.enrollmentId) ?? []);
   const cobroDe = (id: string, pactado: number | null) =>
     resumenDeCobro(
       { pactado, cuotas: cuotasDe.get(id) ?? [], pagos: pagosDe.get(id) ?? [] },
@@ -313,6 +350,7 @@ export async function listarFacturacion(
         : null,
       cobro: cobroDe(r.enrollmentId, r.amount),
       venta: ventaDe(r),
+      notas: notasDeFila(r),
     }));
 }
 
