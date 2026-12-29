@@ -43,7 +43,29 @@ export function condicionDeTipo(tipo: TipoDeContacto | null, ids: IdsPorTipo): S
   return lista.length > 0 ? inArray(schema.contact.id, lista) : sql`false`;
 }
 
+/**
+ * 2026-12-29 — La derivación recorre TODAS las cursadas de la organización y
+ * la lista de Contactos la pedía en cada carga (~5 s). Se guarda en memoria
+ * unos segundos por organización; quien comparte la espera comparte también la
+ * misma lectura. Costo: un cambio de tipo puede tardar hasta `TTL_MS` en verse.
+ */
+const TTL_MS = 30_000;
+const cache = new Map<string, { at: number; value: Promise<IdsPorTipo> }>();
+
+/** Vacía el cache: para los tests, entre caso y caso. */
+export function reiniciarCacheDeTipos(): void {
+  cache.clear();
+}
+
 /** Los conjuntos de toda la organización (una lectura de la derivación). */
 export async function tiposDeLaOrganizacion(organizationId: string): Promise<IdsPorTipo> {
-  return idsPorTipo(await historialesDeLaOrganizacion(organizationId));
+  const hit = cache.get(organizationId);
+  if (hit && Date.now() - hit.at < TTL_MS) return hit.value;
+  const value = historialesDeLaOrganizacion(organizationId).then(idsPorTipo);
+  cache.set(organizationId, { at: Date.now(), value });
+  // Una lectura fallida no se queda guardada.
+  value.catch(() => {
+    if (cache.get(organizationId)?.value === value) cache.delete(organizationId);
+  });
+  return value;
 }
