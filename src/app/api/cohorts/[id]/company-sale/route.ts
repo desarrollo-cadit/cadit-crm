@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { apiError, parseBody, parseQuery, requireCapability } from "@/lib/api";
 import { CURRENCIES } from "@/lib/db/schema";
-import { positiveMinorAmount } from "@/lib/money-schema";
+import { minorAmount } from "@/lib/money-schema";
 import { pasarAVentaUnica, ventaDeEmpresaEnGrupo } from "@/server/venta-empresa";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +28,8 @@ const bodySchema = z
     titularId: z.string().min(1),
     /** Los alumnos que quedan cubiertos; vacío o ausente = todos los demás de la empresa en el grupo. */
     cubiertasIds: z.array(z.string().min(1)).max(500).optional(),
-    /** En centésimos: el total que se le factura a la empresa por el grupo. */
-    total: positiveMinorAmount,
+    /** En centésimos: el total que se le factura a la empresa por el grupo. 0 = costo cero (sin nada que facturar). */
+    total: minorAmount,
     currency: z.enum(CURRENCIES),
   })
   .strict();

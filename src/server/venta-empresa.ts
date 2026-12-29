@@ -120,8 +120,10 @@ export async function pasarAVentaUnica(
     currency: Currency;
   }
 ): Promise<PasarAVentaUnicaResult> {
-  if (input.total <= 0 || !Number.isInteger(input.total)) {
-    return { ok: false, status: 422, code: "invalid_amount", message: "El total debe ser mayor a cero." };
+  // 0 es válido: un curso sin costo para la empresa. `pendienteDeFacturar` ya
+  // saca de la lista de pendientes a toda venta de monto 0.
+  if (input.total < 0 || !Number.isInteger(input.total)) {
+    return { ok: false, status: 422, code: "invalid_amount", message: "El total no puede ser negativo." };
   }
   const miembros = await cargarMiembros(
     organizationId,

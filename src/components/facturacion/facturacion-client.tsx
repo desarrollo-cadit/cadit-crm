@@ -1388,7 +1388,7 @@ function PasarAVentaUnica({
   const moneda = primera.currency;
 
   async function confirmar() {
-    if (!total) return;
+    if (total === null) return;
     setGuardando(true);
     const res = await fetch(`/api/cohorts/${primera.cohortId}/company-sale`, {
       method: "POST",
@@ -1431,13 +1431,16 @@ function PasarAVentaUnica({
         <div className="space-y-1.5">
           <Label htmlFor="venta-total">Total que se le factura a la empresa</Label>
           <MoneyInput id="venta-total" value={total} onChange={setTotal} currency={moneda} />
+          <p className="text-xs text-muted-foreground">
+            Si el curso no tiene costo para la empresa, poné 0: la venta sale de «Pendientes de facturar».
+          </p>
         </div>
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="ghost" onClick={onClose}>
           Cancelar
         </Button>
-        <Button disabled={guardando || !total} onClick={() => void confirmar()}>
+        <Button disabled={guardando || total === null} onClick={() => void confirmar()}>
           {guardando ? "Guardando…" : "Pasar a una sola venta"}
         </Button>
       </div>
