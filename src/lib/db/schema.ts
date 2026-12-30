@@ -4273,6 +4273,8 @@ export const staffNotice = pgTable(
         "disciplinas_sin_asignar",
         // 0114 — Nota de cobranza con fecha de promesa, el día que vence (cuelga de la venta).
         "nota_de_cobro",
+        // 0118 — Inscripción cargada por comercial (cuelga de la inscripción).
+        "inscripcion_comercial",
       ],
     }).notNull(),
     status: text("status", {
@@ -4302,12 +4304,12 @@ export const staffNotice = pgTable(
     index("staff_notice_org_status_idx").on(t.organizationId, t.status),
     check(
       "staff_notice_kind_valid",
-      sql`${t.kind} IN ('cohorte_confirmada','facturacion_t7','facturacion_t2','inscripcion_nueva','pago_registrado','morosidad_semanal','interesado_nuevo','sin_confirmar_t7','sin_confirmar_t2','sin_confirmar_inicio','recordatorio_contacto','disciplinas_sin_asignar','nota_de_cobro')`
+      sql`${t.kind} IN ('cohorte_confirmada','facturacion_t7','facturacion_t2','inscripcion_nueva','pago_registrado','morosidad_semanal','interesado_nuevo','sin_confirmar_t7','sin_confirmar_t2','sin_confirmar_inicio','recordatorio_contacto','disciplinas_sin_asignar','nota_de_cobro','inscripcion_comercial')`
     ),
     check(
       "staff_notice_subject_valid",
       sql`(${t.kind} IN ('cohorte_confirmada','facturacion_t7','facturacion_t2','sin_confirmar_t7','sin_confirmar_t2','sin_confirmar_inicio','disciplinas_sin_asignar') AND ${t.cohortId} IS NOT NULL)
-        OR (${t.kind} IN ('inscripcion_nueva','nota_de_cobro') AND ${t.enrollmentId} IS NOT NULL)
+        OR (${t.kind} IN ('inscripcion_nueva','nota_de_cobro','inscripcion_comercial') AND ${t.enrollmentId} IS NOT NULL)
         OR (${t.kind} = 'pago_registrado' AND ${t.enrollmentId} IS NOT NULL AND ${t.paymentId} IS NOT NULL)
         OR (${t.kind} = 'morosidad_semanal' AND ${t.periodKey} IS NOT NULL)
         OR (${t.kind} IN ('interesado_nuevo','recordatorio_contacto') AND ${t.contactId} IS NOT NULL)`

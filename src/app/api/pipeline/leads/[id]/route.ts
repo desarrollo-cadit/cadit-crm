@@ -1,12 +1,15 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { apiError, parseBody, requireCapability } from "@/lib/api";
+import { sessionCapabilities } from "@/lib/capabilities";
 import { getDb, schema } from "@/lib/db";
 import { scoped } from "@/lib/db/tenant";
 import { publish } from "@/server/events/bus";
 import { exigeVendedor } from "@/server/sellers";
 import { esVentaParaAviso, pasaAVenta } from "@/lib/billing-notices";
 import { avisarAAdministracion } from "@/server/billing-notices-queue";
+import { avisaACoordinacion } from "@/lib/aviso-inscripcion-comercial";
+import { avisarInscripcionComercial } from "@/server/aviso-inscripcion-comercial-queue";
 import type { CourseKind } from "@/lib/course-kind";
 
 export const dynamic = "force-dynamic";
@@ -138,6 +141,9 @@ export const PATCH = requireCapability(
       kind: "inscripcion_nueva",
       enrollmentId: updated[0].id,
     });
+    if (avisaACoordinacion(sessionCapabilities(session))) {
+      await avisarInscripcionComercial(session.organizationId, updated[0].id, session.userId);
+    }
   }
 
   // Notifica a la bandeja para que la etapa se refleje en vivo (panel de

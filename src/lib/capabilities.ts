@@ -232,6 +232,14 @@ export const CAPABILITIES = [
    */
   "facturacion.notas",
   /**
+   * 2026-12-30 — AVISO DE INSCRIPCIÓN DE COMERCIAL. `.avisar_alta`: las
+   * inscripciones que carga esta persona le avisan por correo a Coordinación
+   * (de fábrica, Ventas). `.avisos`: recibir ese correo (Coordinación y
+   * Dirección). Quien tiene `.avisos` nunca lo dispara.
+   */
+  "inscripciones.avisar_alta",
+  "inscripciones.avisos",
+  /**
    * 2026-12-22 — CORREGIR CÓMO SE PAGÓ un cobro ya registrado (medio y banco:
    * «puse OCA y era Mercado Pago»). Solo esos dos datos: monto, fecha, cuota y
    * moneda NO se tocan (eso es anular y volver a cargar, `cobranza.editar`).
@@ -351,6 +359,12 @@ const sinCostos = (c: Capability) => c !== "costos.ver" && c !== "costos.editar"
 /** 2026-12-15 — Asignar disciplinas es de Dirección y Coordinación; Soporte no la recibe. */
 const sinDisciplinas = (c: Capability) => c !== "disciplinas.asignar";
 
+/** 2026-12-30 — Sus altas avisan a Coordinación: de fábrica solo Ventas. */
+const sinAvisarAlta = (c: Capability) => c !== "inscripciones.avisar_alta";
+
+/** 2026-12-30 — El aviso de inscripciones de comercial es de Coordinación y Dirección. */
+const sinAvisosDeAlta = (c: Capability) => c !== "inscripciones.avisos";
+
 /** 2026-12-22 — Las notas de cobranza son de Administración y de Dirección (que tiene todas). */
 const sinNotasDeCobro = (c: Capability) => c !== "facturacion.notas";
 
@@ -398,7 +412,9 @@ export const ROLE_CAPABILITIES: Record<string, readonly Capability[]> = {
       sinCostos(c) &&
       sinDisciplinas(c) &&
       sinNotasDeCobro(c) &&
-      sinMedioDeCobro(c)
+      sinAvisarAlta(c) &&
+        sinAvisosDeAlta(c) &&
+        sinMedioDeCobro(c)
     ),
 };
 
@@ -448,7 +464,8 @@ export const SYSTEM_ROLES: readonly {
         sinAvisosDeCobro(c) &&
         sinCostos(c) &&
         sinNotasDeCobro(c) &&
-      sinMedioDeCobro(c)
+      sinAvisarAlta(c) &&
+        sinMedioDeCobro(c)
       ),
   },
   {
@@ -473,7 +490,9 @@ export const SYSTEM_ROLES: readonly {
         sinCostos(c) &&
         sinDisciplinas(c) &&
         sinNotasDeCobro(c) &&
-      sinMedioDeCobro(c)
+      sinAvisarAlta(c) &&
+        sinAvisosDeAlta(c) &&
+        sinMedioDeCobro(c)
       ),
   },
   /**
@@ -572,6 +591,8 @@ export const SYSTEM_ROLES: readonly {
       // 045 (P-02) — arma audiencias y campañas y las envía; no configura.
       "marketing.ver",
       "marketing.enviar",
+      // 2026-12-30 — Lo que inscribe le avisa por correo a Coordinación.
+      "inscripciones.avisar_alta",
     ],
   },
 ];

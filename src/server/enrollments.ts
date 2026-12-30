@@ -46,6 +46,7 @@ import {
 import { softwareDelGrupo } from "@/server/licenses";
 import { esVentaParaAviso } from "@/lib/billing-notices";
 import { avisarAAdministracion } from "@/server/billing-notices-queue";
+import { avisarInscripcionComercial } from "@/server/aviso-inscripcion-comercial-queue";
 import { csvField } from "@/lib/csv";
 import { precioDeInscripcion, promocionCoincideConMonto } from "@/server/promotion-pricing";
 
@@ -152,7 +153,8 @@ export async function createEnrollment(
    * 041 — `avisoInterno: false` para los guiones (demo, cargas): una carga
    * masiva no le manda un correo por alumno a Administración.
    */
-  opts: { avisoInterno?: boolean } = {}
+  /** `comercial`: el usuario cuya alta le avisa a Coordinación (`avisaACoordinacion`). */
+  opts: { avisoInterno?: boolean; comercial?: string | null } = {}
 ): Promise<CreateEnrollmentResult> {
   const db = getDb();
 
@@ -437,6 +439,7 @@ export async function createEnrollment(
   // (Administración ya no lo recibe, 2026-12-03): encolada acá, mandada tras el commit.
   if (opts.avisoInterno !== false && esVentaParaAviso(nueva)) {
     await avisarAAdministracion(organizationId, { kind: "inscripcion_nueva", enrollmentId: creada.id });
+    if (opts.comercial) await avisarInscripcionComercial(organizationId, creada.id, opts.comercial);
   }
 
   return { ok: true, enrollment: serializeEnrollmentCommercial(creada) };

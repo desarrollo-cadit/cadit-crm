@@ -157,7 +157,9 @@ describe("SYSTEM_ROLES — la semilla de la fase 4", () => {
     expect(coord?.capabilities).not.toContain("facturacion.notas");
     // 2026-12-22 — ni corregir el medio de un cobro (`cobranza.medio`).
     expect(coord?.capabilities).not.toContain("cobranza.medio");
-    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(13);
+    // 2026-12-30 — sus altas no le avisan a Coordinación: es quien recibe el aviso.
+    expect(coord?.capabilities).not.toContain("inscripciones.avisar_alta");
+    expect(CAPABILITIES.length - coord!.capabilities.length).toBe(14);
   });
 
   /**

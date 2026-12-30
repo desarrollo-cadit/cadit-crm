@@ -39,6 +39,8 @@ export const STAFF_NOTICE_KINDS = [
   "disciplinas_sin_asignar",
   // Nota de cobranza con fecha de promesa, el día que vence (`src/lib/notas-de-cobro.ts`).
   "nota_de_cobro",
+  // Inscripción cargada por comercial, a quienes tienen `inscripciones.avisos` (`src/lib/aviso-inscripcion-comercial.ts`).
+  "inscripcion_comercial",
 ] as const;
 export type StaffNoticeKind = (typeof STAFF_NOTICE_KINDS)[number];
 
@@ -92,7 +94,9 @@ export type SujetoDeAviso =
    * La promesa de una nota de cobranza el día que vence. `nota` es
    * `<id de la nota>:<YYYY-MM-DD>`: uno por nota y día (mover la fecha reabre el aviso).
    */
-  | { kind: "nota_de_cobro"; enrollmentId: string; nota: string };
+  | { kind: "nota_de_cobro"; enrollmentId: string; nota: string }
+  /** Una inscripción cargada por comercial. `autor` es el usuario que la cargó. */
+  | { kind: "inscripcion_comercial"; enrollmentId: string; autor: string };
 
 /**
  * La llave única por organización (`staff_notice.dedup_key`). Para los avisos
@@ -113,6 +117,8 @@ export function claveDeAviso(s: SujetoDeAviso): string {
       return `${s.kind}:${s.contactId}:${s.recordatorio}`;
     case "nota_de_cobro":
       return `${s.kind}:${s.enrollmentId}:${s.nota}`;
+    case "inscripcion_comercial":
+      return `${s.kind}:${s.enrollmentId}:${s.autor}`;
     case "sin_confirmar_t7":
     case "sin_confirmar_t2":
     case "sin_confirmar_inicio":
@@ -145,6 +151,7 @@ export function columnasDelSujeto(s: SujetoDeAviso): ColumnasDelSujeto {
   switch (s.kind) {
     case "inscripcion_nueva":
     case "nota_de_cobro":
+    case "inscripcion_comercial":
       return { ...vacio, enrollmentId: s.enrollmentId };
     case "pago_registrado":
       return { ...vacio, enrollmentId: s.enrollmentId, paymentId: s.paymentId };
@@ -195,6 +202,12 @@ export function sujetoDeRegistro(
       if (!r.dedupKey.startsWith(prefijo) || r.dedupKey.length === prefijo.length) return null;
       return { kind: r.kind, enrollmentId: r.enrollmentId, nota: r.dedupKey.slice(prefijo.length) };
     }
+    case "inscripcion_comercial": {
+      if (!r.enrollmentId || !r.dedupKey) return null;
+      const prefijo = `${r.kind}:${r.enrollmentId}:`;
+      if (!r.dedupKey.startsWith(prefijo) || r.dedupKey.length === prefijo.length) return null;
+      return { kind: r.kind, enrollmentId: r.enrollmentId, autor: r.dedupKey.slice(prefijo.length) };
+    }
     case "sin_confirmar_t7":
     case "sin_confirmar_t2":
     case "sin_confirmar_inicio": {
@@ -239,6 +252,7 @@ export const STAFF_NOTICE_LABELS: Record<StaffNoticeKind, string> = {
   recordatorio_contacto: "Recordatorio de seguimiento",
   disciplinas_sin_asignar: "Disciplinas sin asignar",
   nota_de_cobro: "Promesa de pago",
+  inscripcion_comercial: "Inscripción de comercial",
 };
 
 export const STAFF_NOTICE_STATUS_LABELS: Record<StaffNoticeStatus, string> = {

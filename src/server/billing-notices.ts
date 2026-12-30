@@ -452,7 +452,12 @@ export async function runInternalNoticesForOrg(organizationId: string, now = new
             n += await (await import("@/server/recordatorios-aviso")).runReminderNoticesForOrg(organizationId, now);
           } finally {
             // Ni las promesas de pago del día (08:00, a quienes reciben los avisos de cobranza).
-            n += await (await import("@/server/notas-de-cobro-aviso")).runNotaNoticesForOrg(organizationId, now);
+            try {
+              n += await (await import("@/server/notas-de-cobro-aviso")).runNotaNoticesForOrg(organizationId, now);
+            } finally {
+              // Ni las inscripciones de comercial que quedaron sin mandar.
+              n += await (await import("@/server/aviso-inscripcion-comercial")).runComercialNoticesForOrg(organizationId, now);
+            }
           }
         }
       }

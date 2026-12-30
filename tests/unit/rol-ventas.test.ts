@@ -42,7 +42,7 @@ describe("040 — el rol `ventas`", () => {
     expect(ventas!.name).toBe("Ventas");
   });
 
-  it("lleva exactamente sus once capacidades", () => {
+  it("lleva exactamente sus doce capacidades", () => {
     expect([...ventas!.capabilities].sort()).toEqual(
       [
         "academico.ver",
@@ -58,6 +58,8 @@ describe("040 — el rol `ventas`", () => {
         // 045 (P-02) — arma audiencias y campañas, y las envía.
         "marketing.ver",
         "marketing.enviar",
+        // 2026-12-30 — lo que inscribe le avisa a Coordinación.
+        "inscripciones.avisar_alta",
       ].sort()
     );
   });
@@ -81,7 +83,7 @@ describe("040 — el rol `ventas`", () => {
 
   it("todo lo suyo es de lectura, salvo editar empresas y enviar campañas", () => {
     const escrituras = ventas!.capabilities.filter((c) => !c.endsWith(".ver"));
-    expect([...escrituras].sort()).toEqual(["empresas.editar", "marketing.enviar"].sort());
+    expect([...escrituras].sort()).toEqual(["empresas.editar", "inscripciones.avisar_alta", "marketing.enviar"].sort());
   });
 
   it("no confirma cohortes ni sigue inscripciones (checklist, correos, mover leads)", () => {

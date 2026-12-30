@@ -1,3 +1,4 @@
+import { avisaACoordinacion } from "@/lib/aviso-inscripcion-comercial";
 import { z } from "zod";
 import { contactoNuevoSchema, correoNullable } from "@/lib/contact-identity";
 import { respuestaDeDuplicado } from "@/server/contact-duplicates";
@@ -91,10 +92,11 @@ export const POST = requireCapability(
     return apiError(403, "forbidden", "No tenés permiso para registrar pagos.");
   }
 
-  const result = await createEnrollment(session.organizationId, {
-    ...data,
-    payment: payment ? { ...payment, recordedBy: session.userId } : null,
-  });
+  const result = await createEnrollment(
+    session.organizationId,
+    { ...data, payment: payment ? { ...payment, recordedBy: session.userId } : null },
+    { comercial: avisaACoordinacion(sessionCapabilities(session)) ? session.userId : null }
+  );
   if (!result.ok) {
     // 2026-10-21 — 409 con el contacto existente: la pantalla ofrece usarlo.
     if (result.status === 409) return respuestaDeDuplicado(result.duplicado);

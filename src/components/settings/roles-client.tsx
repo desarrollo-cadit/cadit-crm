@@ -70,6 +70,8 @@ const CAPABILITY_LABELS: Record<string, string> = {
   "emisoras.editar": "Configurar «Nuestras empresas» (las que emiten facturas)",
   "objetivos.editar": "Fijar el objetivo de facturación anual",
   "cobranza.avisos": "Recibir el aviso de pagos próximos a vencer (Para resolver)",
+  "inscripciones.avisar_alta": "Sus inscripciones le avisan por correo a Coordinación",
+  "inscripciones.avisos": "Recibir por correo las inscripciones que carga comercial",
   "costos.ver": "Ver los costos de un grupo (profesor, material…) y su resultado",
   "costos.editar": "Cargar, corregir y borrar los costos de un grupo",
   "disciplinas.asignar": "Asignar a cada alumno su disciplina en una etapa con ramas",

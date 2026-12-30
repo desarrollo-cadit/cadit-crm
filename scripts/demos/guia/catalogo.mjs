@@ -292,6 +292,9 @@ export const CATALOGO = [
   v("facturacion-notas", "Administración", "Notas de cobranza y promesas de pago", "staff", ["facturacion.notas"],
     ["/facturacion", "/cobros"],
     "Dejar una nota en una venta («pagará en 2 facturas, una en marzo»), con una fecha de promesa opcional que avisa por correo el día que vence; marcarla cumplida o borrarla."),
+  v("inscripciones-aviso-comercial", "Administración", "Aviso de inscripciones de comercial", "staff", ["inscripciones.avisar_alta", "inscripciones.avisos"],
+    ["/academico", "/settings/roles"],
+    "Cuando comercial inscribe a alguien en un grupo, Coordinación recibe un correo; quién lo dispara y quién lo recibe se reparte en Roles."),
 
   /* ===================== Ajustes ===================== */
   v("ajustes-inicio", "Ajustes", "Ajustes: a dónde entra cada rol", "staff", ["configuracion.editar"],
