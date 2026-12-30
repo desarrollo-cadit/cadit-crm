@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Archive,
@@ -129,7 +129,12 @@ export function ContactsClient({
   const [pestana, setPestana] = usePestanaEnUrl<Pestana>(initialTab, enUrl);
   const [cantidades, setCantidades] = useState<CantidadesPorTipo | null>(null);
 
+  /** The filters on screen: a response for other ones is stale and gets dropped. */
+  const consultaActual = useRef("");
+  consultaActual.current = JSON.stringify([query, showArchived, page, pestana]);
+
   const refetch = useCallback(async (silent = false) => {
+    const consulta = JSON.stringify([query, showArchived, page, pestana]);
     if (!silent) setLoading(true);
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
@@ -138,6 +143,7 @@ export function ContactsClient({
     params.set("page", String(page));
     params.set("pageSize", String(PAGE_SIZE));
     const res = await fetch(`/api/contacts?${params}`).catch(() => null);
+    if (consulta !== consultaActual.current) return;
     if (!res?.ok) {
       setLoading(false);
       return;
@@ -147,10 +153,13 @@ export function ContactsClient({
       total: number;
       tipos?: CantidadesPorTipo;
     };
+    if (consulta !== consultaActual.current) return;
     setContacts(data.contacts);
     setTotal(data.total);
     setCantidades(data.tipos ?? null);
-    if (!silent) setSelected(new Set());
+    // A silent reload keeps the selection, minus the rows that are gone.
+    const visibles = new Set(data.contacts.map((c) => c.id));
+    setSelected((s) => new Set(silent ? [...s].filter((id) => visibles.has(id)) : []));
     setLoading(false);
   }, [query, showArchived, page, pestana]);
 

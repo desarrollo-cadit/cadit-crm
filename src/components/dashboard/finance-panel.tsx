@@ -77,6 +77,7 @@ export function FinancePanel() {
       return;
     }
     const json = (await res.json()) as FinanceDashboard;
+    setFallo(false);
     setData(json);
     setCurrency((actual) => actual ?? json.currencies[0] ?? "UYU");
   }, []);

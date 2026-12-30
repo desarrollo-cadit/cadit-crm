@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Building2, ChevronDown, ChevronRight, Download, Printer, Receipt, User } from "lucide-react";
 import { NotasPopover } from "@/components/facturacion/notas-popover";
 import { imprimirListado } from "@/lib/listado-imprimible";
@@ -177,6 +177,10 @@ export function FacturacionClient({
   /** La factura de contado que espera que se diga cómo se pagó (diálogo abierto). */
   const [cobrando, setCobrando] = useState<{ fila: FilaFacturacion; numero: string } | null>(null);
 
+  /** The tab on screen: a response for another one is stale and gets dropped. */
+  const estadoActual = useRef(estado);
+  estadoActual.current = estado;
+
   const cargar = useCallback(
     async (silencioso = false) => {
       if (!silencioso) {
@@ -184,6 +188,7 @@ export function FacturacionClient({
         setError(null);
       }
       const res = await fetch(`/api/facturacion?estado=${estado}`).catch(() => null);
+      if (estado !== estadoActual.current) return;
       if (!silencioso) setCargando(false);
       if (!res?.ok) {
         if (!silencioso) {
@@ -192,6 +197,8 @@ export function FacturacionClient({
         return;
       }
       const data = (await res.json()) as Respuesta;
+      if (estado !== estadoActual.current) return;
+      setError(null);
       setFilas(data.filas);
       setEmisoras(data.emisoras ?? []);
       if (!silencioso) {

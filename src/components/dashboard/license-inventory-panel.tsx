@@ -32,6 +32,7 @@ export function LicenseInventoryPanel() {
       return;
     }
     const data = (await res.json()) as { inventory: InventoryItem[] };
+    setFallo(false);
     setItems(data.inventory);
   }, []);
   useEffect(() => {

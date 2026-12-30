@@ -44,6 +44,7 @@ export function ObjetivoFacturacionPanel({ puedeConfigurar }: { puedeConfigurar:
       if (!silent) setError(body?.error?.message ?? "No se pudo calcular el objetivo de facturación.");
       return;
     }
+    setError(null);
     setData(body as ProgresoConAvisos);
   }, []);
   useEffect(() => {

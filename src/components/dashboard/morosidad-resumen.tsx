@@ -37,6 +37,7 @@ export function MorosidadResumen() {
       if (!silent) setFallo(true);
       return;
     }
+    setFallo(false);
     setFilas(((await res.json()) as { rows: FilaDeMorosidad[] }).rows);
   }, []);
   useEffect(() => {

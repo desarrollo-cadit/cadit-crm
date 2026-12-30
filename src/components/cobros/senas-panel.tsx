@@ -315,7 +315,9 @@ function AplicarSena({
     () => filas.filter((f) => f.contactId === sena.contactId && f.currency === sena.currency && f.saldo >= sena.amount),
     [filas, sena]
   );
-  const [ventaId, setVentaId] = useState(candidatas[0]?.ventaId ?? "");
+  const [elegida, setVentaId] = useState("");
+  // The candidates can change under an open dialog (silent refetch): derive, don't freeze.
+  const ventaId = candidatas.some((f) => f.ventaId === elegida) ? elegida : (candidatas[0]?.ventaId ?? "");
   const [guardando, setGuardando] = useState(false);
 
   async function aplicar() {
