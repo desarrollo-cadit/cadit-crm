@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Target } from "lucide-react";
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useCssVar } from "@/components/use-css-var";
@@ -9,6 +9,7 @@ import { FUENTE_DE_MONEDA } from "@/lib/fx-tasas";
 import { formatAmount } from "@/lib/money";
 import { formatearDiaCorto, formatearTasa } from "@/lib/objetivo-facturacion";
 import type { ProgresoConAvisos } from "@/server/billing-goals";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 /**
  * 2026-12-03 — «Objetivo de facturación» del inicio: lo facturado acumulado del
@@ -36,22 +37,19 @@ export function ObjetivoFacturacionPanel({ puedeConfigurar }: { puedeConfigurar:
   const fondo = useCssVar("--bg", RESPALDO);
   const texto = useCssVar("--text", RESPALDO);
 
-  useEffect(() => {
-    let vivo = true;
-    void (async () => {
-      const res = await fetch("/api/dashboard/objetivo-facturacion").catch(() => null);
-      const body = await res?.json().catch(() => null);
-      if (!vivo) return;
-      if (!res?.ok) {
-        setError(body?.error?.message ?? "No se pudo calcular el objetivo de facturación.");
-        return;
-      }
-      setData(body as ProgresoConAvisos);
-    })();
-    return () => {
-      vivo = false;
-    };
+  const cargar = useCallback(async (silent = false) => {
+    const res = await fetch("/api/dashboard/objetivo-facturacion").catch(() => null);
+    const body = await res?.json().catch(() => null);
+    if (!res?.ok) {
+      if (!silent) setError(body?.error?.message ?? "No se pudo calcular el objetivo de facturación.");
+      return;
+    }
+    setData(body as ProgresoConAvisos);
   }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  useRefetchOnReturn(() => cargar(true));
 
   const tick = { fontSize: 11, fill: colorObjetivo };
 

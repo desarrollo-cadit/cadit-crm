@@ -48,6 +48,7 @@ import { TIPO_DE_CONTACTO_LABEL, type TipoDeContacto } from "@/lib/recorrido-com
 import { notify } from "@/lib/notify";
 import { PESTANA_POR_FILTRO_DE_CONTACTOS, type FiltroDeContactos } from "@/lib/pestanas";
 import { usePestanaEnUrl } from "@/components/use-pestana-en-url";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 const PAGE_SIZE = 20;
 
@@ -128,8 +129,8 @@ export function ContactsClient({
   const [pestana, setPestana] = usePestanaEnUrl<Pestana>(initialTab, enUrl);
   const [cantidades, setCantidades] = useState<CantidadesPorTipo | null>(null);
 
-  const refetch = useCallback(async () => {
-    setLoading(true);
+  const refetch = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     const params = new URLSearchParams();
     if (query.trim()) params.set("q", query.trim());
     if (showArchived) params.set("archived", "true");
@@ -149,9 +150,11 @@ export function ContactsClient({
     setContacts(data.contacts);
     setTotal(data.total);
     setCantidades(data.tipos ?? null);
-    setSelected(new Set());
+    if (!silent) setSelected(new Set());
     setLoading(false);
   }, [query, showArchived, page, pestana]);
+
+  useRefetchOnReturn(() => refetch(true));
 
   useEffect(() => {
     const t = setTimeout(() => void refetch(), 250);

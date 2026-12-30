@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agendaDeHoy, type ClaseDeLaAgenda } from "@/lib/agenda-de-hoy";
 import { ACADEMY_TIME_ZONE } from "@/lib/schedule-time";
 import { cn } from "@/lib/utils";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 import { ZonaConScroll } from "./zona-con-scroll";
 
 export type ClaseDeHoy = ClaseDeLaAgenda & {
@@ -45,13 +46,15 @@ export function TodayPanel({ nombre, paraResolver }: { nombre: string; paraResol
   const [datos, setDatos] = useState<Summary | null>(null);
   const ahora = useAhora();
 
-  useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/dashboard/summary").catch(() => null);
-      if (res?.ok) setDatos((await res.json()) as Summary);
-      else setDatos({ students: 0, activeCohorts: 0, upcomingCohorts: 0, teachers: 0, today: [] });
-    })();
+  const cargar = useCallback(async (silent = false) => {
+    const res = await fetch("/api/dashboard/summary").catch(() => null);
+    if (res?.ok) setDatos((await res.json()) as Summary);
+    else if (!silent) setDatos({ students: 0, activeCohorts: 0, upcomingCohorts: 0, teachers: 0, today: [] });
   }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  useRefetchOnReturn(() => cargar(true));
 
   const timeZone = datos?.timeZone ?? ACADEMY_TIME_ZONE;
   const hoy = ahora.toLocaleDateString("es-UY", {

@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cn, formatAmount } from "@/lib/utils";
 import { useCssVar } from "@/components/use-css-var";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 type CurrencyTotal = { currency: string; total: number };
 type MonthTotals = { month: string; totals: CurrencyTotal[] };
@@ -65,22 +66,24 @@ export function FinancePanel() {
   const [currency, setCurrency] = useState<string | null>(null);
   const acento = useCssVar("--accent", "#3f5972");
 
-  useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/dashboard/finance").catch(() => null);
-      if (res?.status === 403) {
-        setForbidden(true);
-        return;
-      }
-      if (!res?.ok) {
-        setFallo(true);
-        return;
-      }
-      const json = (await res.json()) as FinanceDashboard;
-      setData(json);
-      setCurrency(json.currencies[0] ?? "UYU");
-    })();
+  const cargar = useCallback(async (silent = false) => {
+    const res = await fetch("/api/dashboard/finance").catch(() => null);
+    if (res?.status === 403) {
+      setForbidden(true);
+      return;
+    }
+    if (!res?.ok) {
+      if (!silent) setFallo(true);
+      return;
+    }
+    const json = (await res.json()) as FinanceDashboard;
+    setData(json);
+    setCurrency((actual) => actual ?? json.currencies[0] ?? "UYU");
   }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  useRefetchOnReturn(() => cargar(true));
 
   if (forbidden || fallo) return null;
   // Mientras carga, el lugar de la tarjeta: que la grilla del mes no salte.

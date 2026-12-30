@@ -9,6 +9,7 @@ import { LicenseList } from "@/components/enrollments/license-list";
 import { LicenseEmailField } from "@/components/enrollments/license-email";
 import { GroupLicensesPanel } from "@/components/cohorts/group-licenses-panel";
 import { notify } from "@/lib/notify";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 type Estado = "aprobado" | "reprobado" | "pendiente" | "sin_datos";
 
@@ -68,10 +69,10 @@ export function ModuleRosterClient({
   const [sacando, setSacando] = useState<Alumno | null>(null);
   const [guardando, setGuardando] = useState(false);
 
-  const refetch = useCallback(async () => {
+  const refetch = useCallback(async (silent = false) => {
     const res = await fetch(`/api/cohorts/${cohortId}/module-roster`).catch(() => null);
     if (!res?.ok) {
-      setError("No se pudo cargar la lista de alumnos del módulo");
+      if (!silent) setError("No se pudo cargar la lista de alumnos del módulo");
       return;
     }
     setData((await res.json()) as Roster);
@@ -81,6 +82,7 @@ export function ModuleRosterClient({
   useEffect(() => {
     void refetch();
   }, [refetch]);
+  useRefetchOnReturn(() => refetch(true));
 
   async function sacar() {
     if (!sacando) return;

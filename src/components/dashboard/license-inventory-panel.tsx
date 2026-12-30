@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 type InventoryItem = {
   softwareId: string;
@@ -24,17 +25,19 @@ export function LicenseInventoryPanel() {
   const [items, setItems] = useState<InventoryItem[] | null>(null);
   const [fallo, setFallo] = useState(false);
 
-  useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/dashboard/licenses").catch(() => null);
-      if (!res?.ok) {
-        setFallo(true);
-        return;
-      }
-      const data = (await res.json()) as { inventory: InventoryItem[] };
-      setItems(data.inventory);
-    })();
+  const cargar = useCallback(async (silent = false) => {
+    const res = await fetch("/api/dashboard/licenses").catch(() => null);
+    if (!res?.ok) {
+      if (!silent) setFallo(true);
+      return;
+    }
+    const data = (await res.json()) as { inventory: InventoryItem[] };
+    setItems(data.inventory);
   }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  useRefetchOnReturn(() => cargar(true));
 
   if (fallo) return null;
   if (!items) return <Skeleton className="h-36 w-full" />;

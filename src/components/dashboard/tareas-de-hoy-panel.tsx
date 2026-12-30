@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { GrupoDeTareas, ReglaDeTarea, Urgencia } from "@/lib/tareas-del-dia";
 import { cn } from "@/lib/utils";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 import { ZonaConScroll } from "./zona-con-scroll";
 
 /**
@@ -23,17 +24,20 @@ export function TareasDeHoyPanel() {
   const [grupos, setGrupos] = useState<GrupoDeTareas[] | null>(null);
   const [error, setError] = useState(false);
 
-  useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/hoy").catch(() => null);
-      if (res?.ok) {
-        setGrupos(((await res.json()) as { grupos: GrupoDeTareas[] }).grupos);
-      } else {
-        setError(true);
-        setGrupos([]);
-      }
-    })();
+  const cargar = useCallback(async (silent = false) => {
+    const res = await fetch("/api/hoy").catch(() => null);
+    if (res?.ok) {
+      setError(false);
+      setGrupos(((await res.json()) as { grupos: GrupoDeTareas[] }).grupos);
+    } else if (!silent) {
+      setError(true);
+      setGrupos([]);
+    }
   }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  useRefetchOnReturn(() => cargar(true));
 
   return <ParaResolver grupos={grupos} error={error} />;
 }

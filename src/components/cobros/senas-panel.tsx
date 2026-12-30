@@ -17,6 +17,7 @@ import { formatearDiaCorto } from "@/lib/objetivo-facturacion";
 import type { SenaDto } from "@/lib/senas";
 import type { ContactDto } from "@/lib/types";
 import { formatAmount } from "@/lib/utils";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 /**
  * Señas de clientes (Cobros): la plata que una persona deja ANTES de tener una
@@ -60,6 +61,7 @@ export function SenasPanel({
   useEffect(() => {
     void cargar();
   }, [cargar]);
+  useRefetchOnReturn(cargar);
 
   const disponibles = useMemo(() => (senas ?? []).filter((s) => s.estado === "disponible"), [senas]);
   const resueltas = useMemo(() => (senas ?? []).filter((s) => s.estado !== "disponible"), [senas]);

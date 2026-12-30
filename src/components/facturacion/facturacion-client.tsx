@@ -62,6 +62,7 @@ import {
   type ResumenDeCobro,
 } from "@/lib/facturacion";
 import { PAIS_DE_EMISORA, SIN_ASIGNAR, type EmisoraDeFila } from "@/lib/emisoras";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 /**
  * 042 — Facturación: las ventas que faltan facturar, y las facturadas para
@@ -201,6 +202,8 @@ export function FacturacionClient({
     },
     [estado]
   );
+
+  useRefetchOnReturn(() => cargar(true));
 
   /** Tras registrar un pago o armar un plan: refresca el resumen sin parpadear. */
   const refrescarCobro = useCallback(() => void cargar(true), [cargar]);

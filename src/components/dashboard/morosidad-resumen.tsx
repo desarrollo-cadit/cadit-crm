@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatAmount } from "@/lib/utils";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 type Currency = "UYU" | "PYG" | "USD";
 
@@ -30,16 +31,18 @@ export function MorosidadResumen() {
   const [filas, setFilas] = useState<FilaDeMorosidad[] | null>(null);
   const [fallo, setFallo] = useState(false);
 
-  useEffect(() => {
-    void (async () => {
-      const res = await fetch("/api/dashboard/overdue?minDaysOverdue=0").catch(() => null);
-      if (!res?.ok) {
-        setFallo(true);
-        return;
-      }
-      setFilas(((await res.json()) as { rows: FilaDeMorosidad[] }).rows);
-    })();
+  const cargar = useCallback(async (silent = false) => {
+    const res = await fetch("/api/dashboard/overdue?minDaysOverdue=0").catch(() => null);
+    if (!res?.ok) {
+      if (!silent) setFallo(true);
+      return;
+    }
+    setFilas(((await res.json()) as { rows: FilaDeMorosidad[] }).rows);
   }, []);
+  useEffect(() => {
+    void cargar();
+  }, [cargar]);
+  useRefetchOnReturn(() => cargar(true));
 
   if (fallo) return null;
   if (filas === null) return <Skeleton className="h-36 w-full" />;

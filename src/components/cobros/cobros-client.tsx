@@ -48,6 +48,7 @@ import { formatAmount } from "@/lib/money";
 import { ETIQUETA_DE_MEDIO, MEDIOS_DE_PAGO, MEDIOS_DE_PAGO_ELEGIBLES, etiquetaDeMedio } from "@/lib/medios-de-pago";
 import { notify } from "@/lib/notify";
 import { formatearDiaCorto } from "@/lib/objetivo-facturacion";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 /**
  * 2026-12-03 — COBROS: quién pagó de verdad. Facturar es el documento fiscal;
@@ -121,10 +122,10 @@ export function CobrosClient({
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [cobrando, setCobrando] = useState<FilaDeCobro | null>(null);
 
-  const cargar = useCallback(async () => {
+  const cargar = useCallback(async (silent = false) => {
     const res = await fetch("/api/cobros").catch(() => null);
     if (!res?.ok) {
-      setError(true);
+      if (!silent) setError(true);
       return;
     }
     setError(false);
@@ -134,6 +135,7 @@ export function CobrosClient({
   useEffect(() => {
     void cargar();
   }, [cargar]);
+  useRefetchOnReturn(() => cargar(true));
 
   const grupos = useMemo(() => {
     const m = new Map<string, string>();

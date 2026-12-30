@@ -51,6 +51,7 @@ import {
   resumenDeAcceso,
   type EstadoDeAccesoDto,
 } from "@/components/access/content-access";
+import { useRefetchOnReturn } from "@/components/use-refetch-on-return";
 
 /*
  * 035 (US4) — Las casillas del checklist y su progreso viven en
@@ -226,6 +227,7 @@ export function RosterClient({
   useEffect(() => {
     void refetchAccesos();
   }, [refetchAccesos]);
+  useRefetchOnReturn(() => Promise.all([refetch(), refetchAccesos()]));
 
   /**
    * 034 (US5) — El PAQUETE de una especialización se arma con cualquier
